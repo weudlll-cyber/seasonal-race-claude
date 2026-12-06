@@ -5,6 +5,7 @@
 
 | report | what it is |
 | --- | --- |
+| [KIT-FIT-1.md](KIT-FIT-1.md) | Should the race move onto the shared seasonal-kit (2026-12-06/07, investigation only)? The real race measured inside the kit's dock at five window sizes, fixed Quick Test seed 4242. The chat strip takes 38–48% of the picture on the common desktops; the kit's bar alone costs little. The effort per piece, the risks (no hull file touched; npm works; the image needs git), and the recommendation: the race stays, plus the back link built in the race itself. The owner decides (BACKLOG KIT-FIT-1). |
 | [MORNING-RELEASE-1.md](MORNING-RELEASE-1.md) | The morning sheet for the night chain of 2026-10-01: done, running, open, and what needs the owner's word. **Read this first.** |
 | `TENANCY-SURVEY-1.md` — **not on master**; in the tag `archive/tenancy-survey-1` (`042f06cc`). Read it with `git show archive/tenancy-survey-1:reports/release/TENANCY-SURVEY-1.md` | Piece 2: the tenancy survey, build plan T1–T8 and eight questions. **Not built — decision of 2026-10-01.** |
 | [EXACT-FIELD-SIZE-1.md](EXACT-FIELD-SIZE-1.md) | A race starts with exactly the number of racers chosen (2026-10-04): why "Quick Test (80)" started 70, every roster path with file:line, the fill from the existing lists, and the refusal. |

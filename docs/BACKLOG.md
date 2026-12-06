@@ -962,6 +962,18 @@ the rows below:
       **verify:** on the VPS, `sshd -T | grep -E 'passwordauthentication|permitrootlogin'` prints
       `passwordauthentication no` and `permitrootlogin no`.
 
+- [ ] ★ **KIT-FIT-1: the owner's decision on moving the race to the kit, after this report
+      (opened 2026-12-07).** The owner's decision of 2026-12-06 was to move the race onto the shared
+      seasonal-kit only if the effort is reasonable and the race picture keeps enough room.
+      [reports/release/KIT-FIT-1.md](../reports/release/KIT-FIT-1.md) measured the real race inside
+      the kit's dock (branch `spike/kit-fit`, never merged). It gives the effort of three options:
+      the full kit 24–35 h, a partial kit 15–20 h, or the race as it is plus the missing website
+      pieces 9–12 h (3.5–4.5 h without test rounds). It recommends the last. Whichever is chosen, the
+      one REQUIRED website piece still missing is the back link (the website's GAME-INTEGRATION.md
+      §8). No code is changed until he decides.
+
+      **verify:** none by command. The row closes with the owner's recorded answer.
+
 ★★ **THE OWNER'S FACTS OF 2026-10-01, recorded here because they set this section's scope.** The
 software is to be downloadable for many server operators, and every operator must be able to host
 several organizers on one server. **On 2026-10-01 the owner also decided that the tenancy boundary

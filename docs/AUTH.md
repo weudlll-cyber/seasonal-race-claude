@@ -434,7 +434,9 @@ the team or who opened it ([API.md](API.md), *The website's open-rounds list*).
 `client/src/components/WebsiteChat/WebsiteChat.jsx`). In website mode the join page and the director's
 registrations (the list and one registration's detail) carry a **Chat** button (the owner's decision
 of 2026-11-13, a trial) that frames, only once clicked, the website's own chat page,
-`/embed/chat?room=race&theme=auto` (the website's `docs/EMBED.md`), below their own content. It signs in
+`/embed/chat?room=race&theme=auto` (the website's `docs/EMBED.md`), in a side panel fixed to the
+window's right edge (the owner's decision of 2026-11-13; the whole window on a phone) that closes with
+its × button, Escape or the Chat button again. It signs in
 with the **website's** session cookie, not the race's, so it shows a member the room and a guest what the
 website shows a guest; the race reads nothing from it and sends it nothing. It is **never** on the race
 screen, the start ceremony, the result screen or the full-screen QR stage — nothing an audience sees.
