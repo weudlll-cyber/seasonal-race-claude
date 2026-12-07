@@ -975,13 +975,24 @@ the rows below:
       from it. A real registration or a real race is never deleted by these actions. This is the
       one exception to "races are kept forever" (decided 2026-10-08); every statement of the
       delete carries `WHERE test` or joins the test side table.
-      **Built on the branch (2026-12-07):** all four pieces, commits on the sheet. The back link
-      is drawn only where the corner is free — the sign-in and result screens; the setup screen,
-      the registration panel, the Dev Screen, both editors, the race screen and the join page (a
-      phone's title) have none and are listed for the owner, who decides. Open for the owner: those
-      screens, and the sheet's "Needs the owner".
+      **Built on the branch (2026-12-07):** all four pieces, commits on the sheet.
+      ★ **The owner's decisions of 2026-12-07 on the sheet's two open questions:**
+      **D7** — in website mode, every screen whose top-left corner is not free gets a thin strip at
+      the very top holding the "← Seasonal Entertainment" link (same link, same target `/games`,
+      same tab, a 44 px target, the race's own styling). Exceptions: the race screen and the start
+      ceremony get no link and no strip (an audience sees them). The sign-in and result screens
+      keep the link in their corner. Standalone: no strip, nothing changes.
+      **D8** — a director may delete a real (non-test) registration only while no race has been
+      started from it. Once a race was started from it (the raced marker, or a race linked to it),
+      the delete is refused server-side and the button is not offered. Test rounds keep their own
+      delete as built.
+      **D7 built (2026-12-07):** the strip on setup (all tabs), the registration panel, the join
+      page, the Dev Screen, both editors and every other website-mode screen but sign-in, results
+      and `/race`; in the page's flow, 49 px high, measured at four windows down to 360 px.
+      Open for the owner: the sheet's "Needs the owner".
 
-      **verify:** the owner's look through the stand-in (the back link where it is drawn, a test
+      **verify:** the owner's look through the stand-in (the back link in its corner and in its
+      strip, none on the race screen and ceremony, a test
       registration as host, as tester, absent for a plain member and a guest, the TEST badge in a
       race started from it, the testers-only notice, "/" unchanged), then the merge with his
       approval.

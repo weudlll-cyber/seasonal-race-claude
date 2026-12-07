@@ -1,7 +1,7 @@
 // ============================================================
 // File:        WebsiteBackLink.jsx
 // Path:        client/src/components/WebsiteBackLink/WebsiteBackLink.jsx
-// Project:     RaceArena — WEBSITE-CONTRACT-2 piece 1 (the owner's decision of 2026-12-07)
+// Project:     RaceArena — WEBSITE-CONTRACT-2 piece 1 and D7 (the owner's decisions of 2026-12-07)
 // Created:     2026-12-07
 // Description: The way back to the Seasonal Entertainment website — "← Seasonal Entertainment",
 //              small, at the top left, leading to the website's games page. WEBSITE MODE ONLY: in
@@ -15,19 +15,17 @@
 //   · small, taking no play area, in the race's own styling, and a 44 px target (WCAG 2.5.5);
 //   · standalone: not shown.
 //
-// ── WHERE IT IS DRAWN, AND WHERE NOT (the brief's rule) ────────────────────────────────────────
-// App.jsx mounts it ONCE, above the routes, fixed to the top-left corner, over nothing. It is drawn
-// ONLY on the screens whose top left was measured free at 1920x950, 1366x768 and 390x844
-// (`SCREENS_WITH_ROOM`, backLinkRoom.js). A screen whose top left is taken by something the
-// audience or the director needs does NOT get it — there or anywhere else on it — and is listed
-// for the owner instead (reports/night/MORNING-WEBSITE-CONTRACT-2.md, piece 1, with the
-// measurements and screenshots). An allowlist, not a blocklist: a screen added later shows no link until it has
-// been measured, so the link can never land on top of something unmeasured.
+// ── WHERE IT IS DRAWN (backLinkRoom.js, D7) ────────────────────────────────────────────────────
+// App.jsx mounts it ONCE, above the routes. On the sign-in and result screens, whose top-left
+// corner is free, the link is fixed in that corner, over nothing. On the race screen and the start
+// ceremony nothing is drawn (the owner's exception: an audience sees them). On every other screen
+// the same link sits in a thin STRIP in the page's flow, before the screen, so the screen moves
+// down by the strip's height and nothing is covered.
 // ============================================================
 
 import { useLocation } from 'react-router-dom';
 import { SITE_MODE } from '../../modules/runtimeMarker.js';
-import { hasRoomForBackLink } from './backLinkRoom.js';
+import { backLinkPlacement } from './backLinkRoom.js';
 import styles from './WebsiteBackLink.module.css';
 
 /** The website's games page, root-relative (the website's route `games`, its client/src/app/App.jsx). */
@@ -36,19 +34,34 @@ export const WEBSITE_GAMES_PATH = '/games';
 /** The link's text, exactly as the website's §8 gives it. */
 export const BACK_LINK_TEXT = '← Seasonal Entertainment';
 
-/** The link, or nothing (standalone, or a screen without measured room). */
+/** The link in its corner, in its strip, or nothing (standalone, the race screen). */
 export default function WebsiteBackLink() {
   if (SITE_MODE !== 'website') return null;
-  return <BackLinkWhereRoom />;
+  return <PlacedBackLink />;
 }
 
 /** Its own component so standalone calls no router hook at all. */
-function BackLinkWhereRoom() {
+function PlacedBackLink() {
   const { pathname } = useLocation();
-  if (!hasRoomForBackLink(pathname)) return null;
-  return (
-    <a className={styles.backLink} href={WEBSITE_GAMES_PATH} data-testid="website-back-link">
+  const placement = backLinkPlacement(pathname);
+  if (placement === 'none') return null;
+  const link = (
+    <a
+      className={placement === 'corner' ? styles.backLink : styles.stripLink}
+      href={WEBSITE_GAMES_PATH}
+      data-testid="website-back-link"
+    >
       {BACK_LINK_TEXT}
     </a>
+  );
+  if (placement === 'corner') return link;
+  return (
+    <nav
+      className={styles.strip}
+      aria-label="Seasonal Entertainment"
+      data-testid="website-back-strip"
+    >
+      {link}
+    </nav>
   );
 }

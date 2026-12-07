@@ -452,10 +452,12 @@ still draws the stored names (the sheet says why). Details: API.md, *Races*.
 
 **The way back to the website** (WEBSITE-CONTRACT-2 piece 1, the website's §8;
 `client/src/components/WebsiteBackLink/`). In website mode a small **← Seasonal Entertainment** link
-at the top left leads to the website's `/games` (root-relative, same tab, a plain link). It is drawn
-only on the screens whose top left was measured free — the sign-in screen and the result screen
-(`backLinkRoom.js`); the others, the join page among them (on a phone its corner is the card's
-title), have no free corner and show no link (the morning sheet of WEBSITE-CONTRACT-2 lists them). Standalone never shows it.
+at the top left leads to the website's `/games` (root-relative, same tab, a plain link, a 44 px
+target). Where it is drawn (`backLinkRoom.js`, the owner's decision D7 of 2026-12-07): on the
+sign-in and result screens, whose top left was measured free, fixed in that corner; on the race
+screen and the start ceremony (both `/race`) not at all — an audience sees them; on every other
+screen in a thin strip at the very top, in the page's flow, so the screen moves down by the strip's
+height and nothing is covered. Standalone never shows it, nor the strip.
 
 **Test rounds** (WEBSITE-CONTRACT-2 piece 3, the owner's decisions of 2026-12-07; the website's §4,
 the kit's K139 semantics in the race's own code; `server/src/website/testRounds.js`). The sign-in

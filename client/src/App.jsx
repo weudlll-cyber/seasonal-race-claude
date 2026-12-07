@@ -87,8 +87,10 @@ function App() {
         <BrandingSyncOnAuth />
         <RacerSyncOnAuth />
         <TestAidsSyncOnAuth />
-        {/* WEBSITE-CONTRACT-2 piece 1: the way back to the website, website mode only, on every
-            screen whose top left is free (components/WebsiteBackLink). Standalone: nothing. */}
+        {/* WEBSITE-CONTRACT-2 piece 1 and D7: the way back to the website, website mode only —
+            in the free corner of sign-in and results, in a thin strip above every other screen
+            (mounted HERE, before the routes, so the screen moves down), nothing on the race screen
+            and ceremony (components/WebsiteBackLink). Standalone: nothing. */}
         <WebsiteBackLink />
         <TransitionProvider>
           <Routes>

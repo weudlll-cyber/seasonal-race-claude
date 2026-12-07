@@ -10,6 +10,14 @@ looks first.** This sheet is updated after every piece.
   test rounds (§4) and its health address (§6).
 - 2026-12-07 (addendum): in production only test runs may be deleted — test registrations and the
   races started from them. A real registration or a real race is never deleted.
+- 2026-12-07, **D7**: in website mode every screen whose top-left corner is not free gets a thin
+  strip at the very top holding the same "← Seasonal Entertainment" link (`/games`, same tab, a
+  44 px target, the race's own styling). Exceptions: the race screen and the start ceremony — no
+  link, no strip (an audience sees them). Sign-in and results keep the corner link. Standalone: no
+  strip, nothing changes.
+- 2026-12-07, **D8**: a director may delete a real (non-test) registration only while no race has
+  been started from it; after that the delete is refused server-side and the button is not
+  offered. Test rounds keep their own delete as built.
 
 **Sources, read-only:** the website `seasonal-entertainment` master `e6792a1`
 (`docs/GAME-INTEGRATION.md`); the kit `seasonal-kit` master `a59ca22` (`docs/HANDBOOK.md`, "Test
@@ -46,6 +54,30 @@ difference is noted below.
 
   The race screen's hull file was not touched for the link. (Screenshots are outside the
   repository, in `C:\tmp\ra-wc2-shots`; they stay for the owner's look.)
+
+  *The table above is piece 1's state; the owner decided it the same day (D7), built below. Its
+  screenshots were replaced by D7's.*
+- **D7, the strip (the owner's decision of 2026-12-07).** `backLinkRoom.js` now places the link
+  in one of three ways: **corner** on `/login` and `/results` (as before), **none** on `/race` (the
+  race screen and the start ceremony), **strip** everywhere else. The strip is the same
+  `WebsiteBackLink.jsx` link inside a `<nav>` in the page's flow, mounted where the link was
+  (`App.jsx`, above the routes), so the screen moves down by its height: 44 px target + 2 px
+  padding above and below + a 1 px border = **49 px**; the race's own tokens, nothing new in colour
+  or font. **The screens that got the strip:** setup (Players, Track, Settings), the registration
+  panel, the join page (desktop and phone), the Dev Screen, the track editor, the racer editor,
+  and every other website-mode screen without a free corner (`/diagnose-distribution`, the legal
+  pages' routes — in website mode those lead to the website's own pages).
+  **Measured** (`C:\tmp\ra-wc2-shots\measure-strip.json`, a headless browser through the stand-in,
+  windows 1920x950, 1366x768, 390x844 and 360x780): on every strip screen nothing of the screen
+  lies under the strip and the screen's first element starts at 49 px; no sideways scroll at
+  360 px from the strip (it is exactly the window's width). The race screen and ceremony: no link,
+  no strip, measured. Screenshots: `C:\tmp\ra-wc2-shots\<screen>-<window>.png` (the old ones
+  replaced).
+  **The race hull:** `engine-reach --check` over D7's five paths — "none of 5 path(s) … can reach
+  the race engine", exit 1. No hull file changed for D7.
+  Tests: `WebsiteBackLink.test.jsx` (7): the strip on each listed screen, in the flow, a 44 px
+  target in corner and strip; the corner on sign-in and results; nothing on `/race` (and `/race/`);
+  nothing in standalone, at `/` and on every screen.
 - **Piece 2, the chat sandbox (§5).** The website chat's frame
   (`client/src/components/WebsiteChat/WebsiteChat.jsx`) now carries
   `sandbox="allow-scripts allow-same-origin allow-forms allow-popups"` (`WEBSITE_CHAT_SANDBOX`) and
@@ -154,7 +186,7 @@ would take. Nothing was built for this piece.
 | 16 | Foreign-origin/window messages and malformed fields ignored | met by this chain | the race listens to no messages at all: `WebsiteChat.test.jsx` "no postMessage is used, so nothing posts to '*' or listens" |
 | 17 | Proxy config validation/rollback and separate catalogue setup | met (race side) | website mode refuses to start on a bad config: `websiteSignIn.test.js:47`, `:63`, `accountFeed.test.js:47`; the proxy file and the catalogue are the website's |
 | 18 | Optional status feed: exact fields/size/origin, excludes closed/private | met, and by this chain for test rounds | `server/src/website/openRounds.integration.test.js:102-164`; test rounds never listed: `testRounds.integration.test.js` "in no list … nor in open-rounds" |
-| 19 | "← Seasonal Entertainment" top left to `/games`, same tab, small, light/dark, phone width, not standalone, no-room screens reported | met by this chain, with screens reported | piece 1 below; `WebsiteBackLink.test.jsx`. The race has one (dark) theme, so "light mode" is the race's only look |
+| 19 | "← Seasonal Entertainment" top left to `/games`, same tab, small, light/dark, phone width, not standalone, no-room screens reported | **met (§8)**, with the owner's exceptions | piece 1 and D7 above; `WebsiteBackLink.test.jsx`. Corner on sign-in and results, a strip on every other screen, phone widths measured down to 360 px. **The race screen and the start ceremony have no link — the owner's exceptions (D7, 2026-12-07): an audience sees them.** The race has one (dark) theme, so "light mode" is the race's only look |
 | 20 | Optional call view (§9) | not met (optional) | not built: a slot, the host's call-id field and `/embed/call/<id>` framed by §9's contract — a piece of its own |
 | 21 | Optional member summary (§7) | not met (optional) | not built: a sync-token route outside the public paths, within §7's limits, `noData`/404 for an unknown player |
 
@@ -179,10 +211,15 @@ Nothing.
 
 ## Forks taken (no questions; standalone and the race picture kept as today, the cheaper path)
 
-- **The back link where there is room, and nowhere else.** A fixed link over the corner, drawn only
-  on screens measured free (an allowlist, `backLinkRoom.js`). Not taken: an in-flow strip at the
-  top of every screen, which would make room everywhere but move every screen 44 px down — a
-  layout change for the owner to choose (piece 1 lists the screens it would give the link to).
+- ~~**The back link where there is room, and nowhere else.**~~ Superseded by the owner's D7: the
+  strip is built.
+- **D7: the registration panel's stage view** (the join code shown full-window for a projector)
+  covers the whole window, strip included, as it covered the corner link before: it is a view for
+  an audience, like the race screen; closing it brings the strip back. Left as is (the cheaper
+  path).
+- **D7: the racer editor at 360 px scrolls sideways by 19 px** — its own panel (`._panel_`, right
+  edge 379 px), with or without the strip (the strip is 360 px wide). Pre-existing, not D7's; left
+  as is, for the owner.
 - **The TEST badge on the race screen sits in the HUD column**, at its top, as a DOM element — not
   over the race picture. The brief named a BrandLogoOverlay-style overlay; the column covers
   nothing by construction, so nothing had to be measured on the picture. In fullscreen the column
@@ -209,10 +246,7 @@ Nothing.
 
 ## Needs the owner
 
-- **The screens with no free corner for the back link** (piece 1's table): the setup screen and
-  registration panel, the Dev Screen, both editors, the race screen and ceremony, and the join page
-  on a phone. The website says the owner decides (§8). One way, not taken: an in-flow strip above
-  every screen (44 px lower everywhere).
+- ~~**The screens with no free corner for the back link**~~ — decided 2026-12-07 (D7), built.
 - **The director's "Delete registration"** (REGISTRATION-1) still deletes any registration of the
   team, real ones included. The 2026-12-07 decision speaks of test runs and races; whether a real
   REGISTRATION may still be deleted by its director in production is his call.
