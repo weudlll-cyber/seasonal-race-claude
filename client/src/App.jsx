@@ -32,6 +32,7 @@ import ServerStatusBanner from './components/ServerStatusBanner.jsx';
 import { BASE_PATH, SITE_MODE } from './modules/runtimeMarker.js';
 import ServerRecoveryProbe from './components/ServerRecoveryProbe.jsx';
 import PendingRaceSync from './components/PendingRaceSync.jsx';
+import WebsiteBackLink from './components/WebsiteBackLink/WebsiteBackLink.jsx';
 import { useTestAidsState } from './modules/testAids.js';
 
 const DEFAULT_TITLE = 'RaceArena';
@@ -86,6 +87,9 @@ function App() {
         <BrandingSyncOnAuth />
         <RacerSyncOnAuth />
         <TestAidsSyncOnAuth />
+        {/* WEBSITE-CONTRACT-2 piece 1: the way back to the website, website mode only, on every
+            screen whose top left is free (components/WebsiteBackLink). Standalone: nothing. */}
+        <WebsiteBackLink />
         <TransitionProvider>
           <Routes>
             <Route path="/" element={<Navigate to="/setup" replace />} />

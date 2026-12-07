@@ -23,6 +23,29 @@ difference is noted below.
   Deleted as decided: the branch `spike/kit-fit` on origin, the folder `C:\tmp\ra-kitfit-shots`, and
   the clones `C:\tmp\ra-kitfit`, `C:\tmp\ra-kitfit-docs`, `C:\tmp\ra-kitfit-kit`,
   `C:\tmp\ra-kitfit-site`. **Nothing was refused.**
+- **Piece 1, the way back (§8).** "← Seasonal Entertainment", a plain `<a href="/games">` (root-
+  relative, same tab, no target), small (0.8rem), a 44 px target, in the race's own tokens, fixed to
+  the top-left corner (`client/src/components/WebsiteBackLink/`, mounted once in `App.jsx`). Website
+  mode only — standalone renders nothing (tested). Drawn ONLY on screens measured free at 1920x950,
+  1366x768 and 390x844 (an allowlist, `backLinkRoom.js`): **the sign-in screen and the result
+  screen** (`C:\tmp\ra-wc2-shots\final2-login-*.png`, `fixed-results-*.png`; the result screen was
+  measured with two racers). Tests: `WebsiteBackLink.test.jsx` (4). Measured with a headless browser
+  against the stand-in: the link hidden, `document.elementsFromPoint` over its box, then shown.
+
+  **Screens without room at the top left — no link there, nor anywhere else on them; the owner
+  decides (§8, last bullet).** Screenshots with the link drawn over them, to show what it covered:
+
+  | Screen | What is at the top left | Screenshot |
+  |---|---|---|
+  | Setup (Players, Track, Settings tabs) and the registration panel | the "RaceArena" header logo | `C:\tmp\ra-wc2-shots\setup-players-1920x950.png`, `setup-track-…`, `setup-settings-…`, `registrations-list-1920x950.png` |
+  | Dev Screen | the sidebar title "⚙️ Dev Panel" | `C:\tmp\ra-wc2-shots\dev-1920x950.png` |
+  | Track editor | the "← Back to Dev Panel" button | `C:\tmp\ra-wc2-shots\track-editor-1920x950.png` |
+  | Racer editor | the "🐾 Racer Editor" heading | `C:\tmp\ra-wc2-shots\racer-editor-1920x950.png` |
+  | Race screen and start ceremony | the race picture and the camera-state HUD | `C:\tmp\ra-wc2-shots\fixed-race-ceremony-{1920x950,1366x768,390x844}.png`, `fixed-race-running-…` |
+  | Join page | free on a desktop, but on a phone (390x844) the card's title — and the join page is the phone page | `C:\tmp\ra-wc2-shots\final2-join-390x844.png` |
+
+  The race screen's hull file was not touched for the link. (Screenshots are outside the
+  repository, in `C:\tmp\ra-wc2-shots`; they stay for the owner's look.)
 - **Piece 2, the chat sandbox (§5).** The website chat's frame
   (`client/src/components/WebsiteChat/WebsiteChat.jsx`) now carries
   `sandbox="allow-scripts allow-same-origin allow-forms allow-popups"` (`WEBSITE_CHAT_SANDBOX`) and
@@ -73,11 +96,89 @@ difference is noted below.
     store's own join guard → red (its store test — the route's 404 masks it in the app test, so the
     store test was added); the race store's two delete guards removed **together** → red (each
     alone is backed by the other, so removing one changes nothing — by design).
+- **Piece 4, the health address (§6, docs).** `GET <base>/api/health` — on the website
+  **`/games/race/api/health`** — public, no cookie, 200 `{ status: "ok", … }` (503 only when the
+  account store cannot be read). Documented in docs/API.md (*Health*, "Under a base path") and
+  docs/AUTH.md §10. Test: `server/src/website/health.integration.test.js` (website mode under
+  `/games/race`, no cookie: GET 200 "ok", HEAD 200, the root `/api/health` 404). **The line for the
+  website's `deploy/install/lib/games.sh` → `game_health_path`, beside bingo and mini-games:**
+
+  ```sh
+      race) echo /games/race/api/health ;;
+  ```
+
+  (The website's repository is read-only here; the owner or the website's maintainer adds it.)
+- **Docs for pieces 1–4:** docs/API.md (86 routes now: the access route and the two admin
+  deletes; `testRound`, `testRoundId`, the join refusals, open-rounds never listing a test round,
+  the health address), docs/AUTH.md §10 (the way back, the chat sandbox, test rounds, the health
+  address, the stand-in), docs/ENVIRONMENT.md (`RA_WEBSITE_FEED_URL`'s origin also serves the
+  season feed). **"Races are kept forever" — every place that says it now names the one
+  exception:** docs/PRIVACY-FACTS.md (the ★ line, the table row, the retention paragraph),
+  docs/BACKLOG.md (the AUDIT-1 A12 retention row, the WEBSITE-CONTRACT-2 row),
+  docs/OPEN.md (item 4), `server/src/races/raceStore.js` (header, reason 4 and the DELETE
+  paragraph), `server/src/registrations/registrationStore.js` (header).
+
+## Piece 5 — the website's §12 acceptance checklist, item by item
+
+"Met" cites a test or a file; "met by this chain" is pieces 1–4; "not met" says why and what it
+would take. Nothing was built for this piece.
+
+| # | §12 item | State | Evidence or what it would take |
+|---|---|---|---|
+| 1 | Standalone registration/login and existing behaviour still work | met | standalone suites unchanged (`server/src/auth/authRouter.test.js`, `server/src/basePath.integration.test.js` "at /", `client/src/screens/SetupScreen/RegistrationPanel.test.jsx`); this chain's standalone tests: `WebsiteBackLink.test.jsx` "standalone: nothing", `TestRound.website.test.jsx` "standalone: the page, and no question asked" |
+| 2 | Every page, asset, API call and WebSocket works under the base path | met | `server/src/basePath.integration.test.js:101-136` (API, shell, deep links, assets, sign-in, all outside 404); the race has no WebSocket |
+| 3 | Member sign-in creates/reuses the account without a second registration | met | `server/src/website/websiteMode.integration.test.js:104` (admin → user record `website:<id>`), `:119`, `:128` |
+| 4 | Login, registration and Discord login return to the requested page | met (race side) | `websiteMode.integration.test.js:164`, `websiteSignIn.test.js:177`; the website owns login, registration and Discord |
+| 5 | External or malformed return paths cannot leave the game | met | `websiteSignIn.test.js:181` ("anything that leaves the base path or the origin goes home") |
+| 6 | Identity injection, wrong secrets, untrusted peers cannot sign in | met | `websiteMode.integration.test.js:90`, `:99`, `:195`; `standin.integration.test.js` (a browser's own identity headers never get through) |
+| 7 | Guests only intended reads; member/host/admin actions protected server-side | met, and by this chain for test rounds | `websiteMode.integration.test.js:128-146`; `server/src/auth/guards.js` `ROUTE_POLICY`; `testRounds.integration.test.js` (testers-only and test rounds refused server-side; admin-only deletes, a host refused) |
+| 8 | Hosting follows Can-Host, not organiser; high roles cannot be mapped | met | `websiteSignIn.test.js:143`, `:154` |
+| 9 | Name/steps changes follow the next sign-in without changing the identity link | met (by design, untested change) | the mapping is recomputed at every sign-in and the record is keyed `website:<id>` (`server/src/auth/usersStore.js` `upsertWebsiteUser`; `websiteSignIn.js`); no test changes a name between two sign-ins — a two-sign-in test would close it. Steps are accepted and not used (docs/AUTH.md §10) |
+| 10 | Locks, rights changes and password changes/resets revoke sessions | met | `server/src/website/accountFeed.test.js:191` (locked/unlocked), `:219` (rights — the website sends `rights` for password changes, resets and "May test" changes, so a revoked tester's `Can-Test` is re-read at the next sign-in) |
+| 11 | Deletion removes personal display data and active entries, keeps history | met | `accountFeed.test.js:233`; `server/src/website/deletedPlayer.integration.test.js:127-217` |
+| 12 | Cursor survives restart; replays safe; feed errors observable without secrets | met (restart by design) | replay `accountFeed.test.js:272`; errors `:293`, `:333`, no token in a refusal `:43`; the cursor is a row in `registrations.sqlite` written with its page (`server/src/website/accountFeed.js`), no test reopens the file — a reopen test would close it |
+| 13 | Route file strips website cookies; cookie scope, CSRF, logout match | met (race side) | the route file is the website's; cookie scoped to the base path and sign-out there `basePath.integration.test.js:136`; CSRF `server/src/auth/csrf.test.js`; logout `authRouter.test.js:263-300` |
+| 14 | Chat works for guests/members, phones and desktops, Firefox | partly | the frame and its sandbox (piece 2, `WebsiteChat.test.jsx`); guests and members by the website's session; **Firefox and real phones not driven** — a manual look on the real site would close it |
+| 15 | Theme, hidden-panel arrivals and unread reset where the chat badge is offered | not applicable | the race offers no chat badge and frames `theme=auto`; offering a badge would need the EMBED.md messages with origin/source checks |
+| 16 | Foreign-origin/window messages and malformed fields ignored | met by this chain | the race listens to no messages at all: `WebsiteChat.test.jsx` "no postMessage is used, so nothing posts to '*' or listens" |
+| 17 | Proxy config validation/rollback and separate catalogue setup | met (race side) | website mode refuses to start on a bad config: `websiteSignIn.test.js:47`, `:63`, `accountFeed.test.js:47`; the proxy file and the catalogue are the website's |
+| 18 | Optional status feed: exact fields/size/origin, excludes closed/private | met, and by this chain for test rounds | `server/src/website/openRounds.integration.test.js:102-164`; test rounds never listed: `testRounds.integration.test.js` "in no list … nor in open-rounds" |
+| 19 | "← Seasonal Entertainment" top left to `/games`, same tab, small, light/dark, phone width, not standalone, no-room screens reported | met by this chain, with screens reported | piece 1 below; `WebsiteBackLink.test.jsx`. The race has one (dark) theme, so "light mode" is the race's only look |
+| 20 | Optional call view (§9) | not met (optional) | not built: a slot, the host's call-id field and `/embed/call/<id>` framed by §9's contract — a piece of its own |
+| 21 | Optional member summary (§7) | not met (optional) | not built: a sync-token route outside the public paths, within §7's limits, `noData`/404 for an unknown player |
 
 ## Running
 
 ## Open
 
 ## Forks taken (no questions; standalone and the race picture kept as today, the cheaper path)
+
+- **The back link where there is room, and nowhere else.** A fixed link over the corner, drawn only
+  on screens measured free (an allowlist, `backLinkRoom.js`). Not taken: an in-flow strip at the
+  top of every screen, which would make room everywhere but move every screen 44 px down — a
+  layout change for the owner to choose (piece 1 lists the screens it would give the link to).
+- **The TEST badge on the race screen sits in the HUD column**, at its top, as a DOM element — not
+  over the race picture. The brief named a BrandLogoOverlay-style overlay; the column covers
+  nothing by construction, so nothing had to be measured on the picture. In fullscreen the column
+  becomes the drawer, and the badge rides in it.
+- **"Coming soon" replaces the sign-in screen and the join page only.** Every other screen is a
+  director's (a host or an admin), who may always enter. The server refuses the join routes on its
+  own.
+- **The director's existing "Delete registration"** (REGISTRATION-1, any registration of the team)
+  is unchanged. The addendum's admin actions are new and delete only test rounds.
+- **A race of a test round counts in no evaluation** (`raceResultsInPeriod` leaves it out; K139:
+  a test round counts nowhere).
+- **Local browser copies of a deleted test race stay** in that browser's race history: the sync
+  only uploads pending races and has no way to drop one, and adding one would be a new mechanism.
+- **The season feed is read at `RA_WEBSITE_FEED_URL`'s origin** (the website's internal address,
+  where the account feed already is), as the brief said; the website's text writes it as
+  `https://<site domain>/api/public/season`, the same route on the same server.
+
+**Where the website's document, the kit and the brief differ (the website's document wins):**
+
+- The kit (K139) expects `X-Game-Testers-Only` on every request; the website delivers it only at the
+  sign-in and in the season feed (its §4, "How this differs"). The race follows the website.
+- The website asks for the back link on "every screen" and for screens without room to be reported
+  — the brief's rule is the same; nothing differs.
 
 ## Needs the owner
