@@ -161,6 +161,23 @@ difference is noted below.
   (`gen-ceremony-costs.mjs --counts`, `gen-engine-reach-doc.mjs`). The CSS file reads UNKNOWN
   there, as the generator says it must for a `/* */` header.
 
+- **D8, a raced real registration is kept (the owner's decision of 2026-12-07).** Website mode:
+  `DELETE <base>/api/registrations/:id` on a REAL registration with the raced marker answers
+  **409 `RACED`** ("A race was started from this registration, so it is kept …"), the route
+  family's shape for a refusal (`CLOSED` is 409 too). The rule sits in the store's DELETE
+  statement (`registrationStore.js` → `remove(id, team, { keepRaced })`: `AND (test_round = 1 OR
+  raced_at_ms IS NULL)`), so a race marked between a check and the delete cannot slip through.
+  "A race linked to it": a real race is linked to its registration only through that marker — the
+  race record carries no registration id, and only a TEST race has a link row
+  (`race_test_rounds`) — so the marker is the whole test. The registration panel does not offer
+  "Delete registration" then and says "Kept: a race was started from it."
+  (`RegistrationPanel.jsx`). Test rounds keep both deletes as built.
+  Tests: server `registrationStore.test.js` (+2), `testRounds.integration.test.js` (+3: deletable
+  before a race, 409 RACED after, a raced test round deleted by either delete, 404 unknown);
+  client `RegistrationPanel.website.test.jsx` (+3), `RegistrationPanel.test.jsx` (+1, standalone
+  still deletes a raced one). **Sabotage:** the store's guard emptied → 2 red (the store test and
+  the route test), restored byte-for-byte, green.
+
 ## Piece 5 — the website's §12 acceptance checklist, item by item
 
 "Met" cites a test or a file; "met by this chain" is pieces 1–4; "not met" says why and what it
@@ -227,8 +244,10 @@ Nothing.
 - **"Coming soon" replaces the sign-in screen and the join page only.** Every other screen is a
   director's (a host or an admin), who may always enter. The server refuses the join routes on its
   own.
-- **The director's existing "Delete registration"** (REGISTRATION-1, any registration of the team)
-  is unchanged. The addendum's admin actions are new and delete only test rounds.
+- ~~**The director's existing "Delete registration"** unchanged~~ — superseded by the owner's D8.
+- **D8 applies in website mode only.** The decision names no mode; standalone keeps deleting any
+  registration as today (the brief's fork rule: standalone exactly as today). One option in
+  `remove` would extend it.
 - **A race of a test round counts in no evaluation** (`raceResultsInPeriod` leaves it out; K139:
   a test round counts nowhere).
 - **Local browser copies of a deleted test race stay** in that browser's race history: the sync
@@ -247,9 +266,8 @@ Nothing.
 ## Needs the owner
 
 - ~~**The screens with no free corner for the back link**~~ — decided 2026-12-07 (D7), built.
-- **The director's "Delete registration"** (REGISTRATION-1) still deletes any registration of the
-  team, real ones included. The 2026-12-07 decision speaks of test runs and races; whether a real
-  REGISTRATION may still be deleted by its director in production is his call.
+- ~~**The director's "Delete registration"**~~ — decided 2026-12-07 (D8), built (website mode;
+  standalone as today — his call if it should apply there too).
 - **The health line** for the website's `game_health_path` (piece 4) — a change in the website's
   repository.
 - **The merge**, after his look.

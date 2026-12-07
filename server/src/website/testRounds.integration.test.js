@@ -358,3 +358,37 @@ describe('★ races of a test round, and deleting test runs (the owner, 2026-12-
     expect(races().getRaceById(testRace.body.id)).not.toBeNull();
   });
 });
+
+describe('★ D8: a real registration a race was started from is kept (the owner, 2026-12-07)', () => {
+  it('deletable before any race; refused with 409 RACED once a race was started from it', async () => {
+    const host = await as('host');
+    const fresh = open();
+    expect((await host.delete(`${BASE}/api/registrations/${fresh.id}`)).status).toBe(204);
+    expect(registrations().get(fresh.id, TEAM)).toBeNull();
+
+    const raced = open();
+    expect((await host.post(`${BASE}/api/registrations/${raced.id}/raced`)).status).toBe(200);
+    const res = await host.delete(`${BASE}/api/registrations/${raced.id}`);
+    expect(res.status).toBe(409);
+    expect(res.body.code).toBe('RACED');
+    expect(res.body.error).toMatch(/race was started/);
+    expect(registrations().get(raced.id, TEAM)).not.toBeNull();
+  });
+
+  it('a test round is not held by it: raced, it is still deleted, by either delete', async () => {
+    const host = await as('host');
+    const test = open({ testRound: true });
+    await host.post(`${BASE}/api/registrations/${test.id}/raced`);
+    expect((await host.delete(`${BASE}/api/registrations/${test.id}`)).status).toBe(204);
+    const other = open({ testRound: true });
+    await host.post(`${BASE}/api/registrations/${other.id}/raced`);
+    const admin = await as('admin');
+    expect((await admin.delete(`${BASE}/api/admin/test-rounds/${other.id}`)).status).toBe(200);
+    expect(registrations().get(other.id, TEAM)).toBeNull();
+  });
+
+  it('an unknown id is still 404', async () => {
+    const host = await as('host');
+    expect((await host.delete(`${BASE}/api/registrations/no-such-id`)).status).toBe(404);
+  });
+});

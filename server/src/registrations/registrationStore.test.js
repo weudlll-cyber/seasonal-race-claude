@@ -398,3 +398,29 @@ describe('capacity under concurrent writers', () => {
     expect(store.get(r.id, TEAM)).toMatchObject({ taken: 50, placesLeft: 0 });
   }, 30_000);
 });
+
+// D8 (the owner's decision of 2026-12-07, website mode): with `keepRaced`, a REAL registration a
+// race was started from is kept — the store refuses with RACED, in the DELETE statement itself. A
+// test round is not held by it. Without the option (standalone) nothing changes.
+describe('keepRaced: a raced real registration is kept', () => {
+  it('deletes an unraced one; refuses a raced one with RACED and keeps it', () => {
+    const fresh = open();
+    expect(store.remove(fresh.id, TEAM, { keepRaced: true })).toBe(true);
+    const raced = open();
+    store.markRaced(raced.id, TEAM);
+    expect(() => store.remove(raced.id, TEAM, { keepRaced: true })).toThrow(
+      expect.objectContaining({ code: 'RACED' })
+    );
+    expect(store.get(raced.id, TEAM)).not.toBeNull();
+    expect(store.remove(raced.id, OTHER, { keepRaced: true })).toBe(false); // another team: unknown
+  });
+
+  it('a raced test round is still deleted; without the option a raced one is deleted (standalone)', () => {
+    const test = open({ testRound: true });
+    store.markRaced(test.id, TEAM);
+    expect(store.remove(test.id, TEAM, { keepRaced: true })).toBe(true);
+    const raced = open();
+    store.markRaced(raced.id, TEAM);
+    expect(store.remove(raced.id, TEAM)).toBe(true);
+  });
+});

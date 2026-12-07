@@ -297,3 +297,34 @@ describe('RegistrationPanel in website mode: test rounds (WEBSITE-CONTRACT-2 pie
     expect(screen.queryByTestId('delete-test-round')).toBeNull();
   });
 });
+
+describe('RegistrationPanel in website mode: D8, a raced real registration is kept (2026-12-07)', () => {
+  it('before any race, "Delete registration" is offered', async () => {
+    api.listRegistrations.mockResolvedValue([registration()]);
+    api.fetchRegistration.mockResolvedValue(registration());
+    renderPanel();
+    await screen.findByTestId('registration-view');
+    expect(screen.getByRole('button', { name: 'Delete registration' })).toBeTruthy();
+    expect(screen.queryByTestId('registration-kept')).toBeNull();
+  });
+
+  it('★ once a race was started from it, the button is not offered', async () => {
+    const raced = registration({ racedAt: new Date().toISOString() });
+    api.listRegistrations.mockResolvedValue([raced]);
+    api.fetchRegistration.mockResolvedValue(raced);
+    renderPanel(vi.fn(), { isAdmin: true });
+    await screen.findByTestId('registration-view');
+    expect(screen.queryByRole('button', { name: 'Delete registration' })).toBeNull();
+    expect(screen.getByTestId('registration-kept').textContent).toMatch(/race was started/);
+  });
+
+  it('a raced TEST round keeps both deletes', async () => {
+    const test = registration({ testRound: true, racedAt: new Date().toISOString() });
+    api.listRegistrations.mockResolvedValue([test]);
+    api.fetchRegistration.mockResolvedValue(test);
+    renderPanel(vi.fn(), { isAdmin: true });
+    await screen.findByTestId('registration-view');
+    expect(screen.getByRole('button', { name: 'Delete registration' })).toBeTruthy();
+    expect(screen.getByTestId('delete-test-round')).toBeTruthy();
+  });
+});

@@ -989,6 +989,10 @@ the rows below:
       **D7 built (2026-12-07):** the strip on setup (all tabs), the registration panel, the join
       page, the Dev Screen, both editors and every other website-mode screen but sign-in, results
       and `/race`; in the page's flow, 49 px high, measured at four windows down to 360 px.
+      **D8 built (2026-12-07):** website mode — the director's delete of a REAL registration a race
+      was started from answers 409 `RACED` (in the store's DELETE statement) and the panel does not
+      offer the button ("Kept: a race was started from it."); a test round keeps both deletes;
+      standalone unchanged.
       Open for the owner: the sheet's "Needs the owner".
 
       **verify:** the owner's look through the stand-in (the back link in its corner and in its

@@ -580,6 +580,10 @@ function RegistrationView({
   const open = r.state === 'open' && timeLeft > 0;
   const extendRules = { openedAt: Date.parse(r.createdAt), after: Date.parse(r.closesAt) };
   const extendProblem = deadlineProblem(msFromLocal(customExtend), { now, ...extendRules });
+  // The owner's decision D8 of 2026-12-07 (website mode): a real registration a race was started
+  // from is kept — the server refuses its delete (409 RACED), so the button is not offered. A test
+  // round keeps its delete. Standalone: unchanged.
+  const keptBecauseRaced = SITE_MODE === 'website' && Boolean(r.racedAt) && r.testRound !== true;
 
   return (
     <div className={styles.panel} data-testid="registration-view">
@@ -725,15 +729,21 @@ function RegistrationView({
       )}
 
       <div className={styles.row}>
-        <button
-          type="button"
-          className={styles.danger}
-          onClick={() => {
-            if (window.confirm('Delete this registration and every name in it?')) onDelete();
-          }}
-        >
-          Delete registration
-        </button>
+        {keptBecauseRaced ? (
+          <span className={styles.muted} data-testid="registration-kept">
+            Kept: a race was started from it.
+          </span>
+        ) : (
+          <button
+            type="button"
+            className={styles.danger}
+            onClick={() => {
+              if (window.confirm('Delete this registration and every name in it?')) onDelete();
+            }}
+          >
+            Delete registration
+          </button>
+        )}
         {onDeleteTestRound && (
           <button
             type="button"

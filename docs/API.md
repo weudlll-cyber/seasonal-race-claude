@@ -1233,7 +1233,12 @@ id**. A user with no team gets 503. A body with a field not listed is 400 (`unkn
   (`server/src/routes/registrations.js` → `router.post('/:id/website')`, falling through with `next()`).
 - **`DELETE /api/registrations/:id/entries/:entryId`** — remove one name; its place is free again.
   200 with the registration; 404.
-- **`DELETE /api/registrations/:id`** — delete it and every name in it. 204; 404.
+- **`DELETE /api/registrations/:id`** — delete it and every name in it. 204; 404. **Website mode**
+  (the owner's decision D8 of 2026-12-07): a REAL registration a race was started from (its
+  raced marker, `POST /:id/raced`) is kept — **409 `{error, code: "RACED"}`**, the same shape as the
+  route family's `CLOSED`; the refusal is in the store's DELETE statement itself
+  (`registrationStore.js` → `remove`, `keepRaced`). A test round is not held by it. Standalone
+  deletes as before.
 
 ### The join link — `server/src/routes/join.js`
 

@@ -65,7 +65,9 @@ function answerRefusal(res, err) {
   if (['INVALID_REGISTRATION', 'INVALID_TEAM'].includes(err.code)) {
     return res.status(400).json({ error: err.message, code: err.code });
   }
-  if (err.code === 'CLOSED') return res.status(409).json({ error: err.message, code: err.code });
+  if (['CLOSED', 'RACED'].includes(err.code)) {
+    return res.status(409).json({ error: err.message, code: err.code });
+  }
   throw err;
 }
 
@@ -207,13 +209,20 @@ export function createRegistrationsRouter({ store, tracks } = {}) {
   });
 
   // DELETE /:id — delete the registration and every name in it. Names are kept until this happens
-  // (the owner's decision of 2026-10-20, docs/PRIVACY-FACTS.md).
+  // (the owner's decision of 2026-10-20, docs/PRIVACY-FACTS.md). Website mode (the owner's decision
+  // D8 of 2026-12-07): a real registration a race was started from is kept — 409 RACED; a test
+  // round is not held by it. Standalone deletes as it always did.
   router.delete('/:id', (req, res) => {
     const team = teamOf(req, res);
     if (!team) return;
-    return resolveStore().remove(req.params.id, team)
-      ? res.status(204).end()
-      : res.status(404).json(NOT_FOUND);
+    try {
+      const keepRaced = siteMode() === 'website';
+      return resolveStore().remove(req.params.id, team, { keepRaced })
+        ? res.status(204).end()
+        : res.status(404).json(NOT_FOUND);
+    } catch (err) {
+      return answerRefusal(res, err);
+    }
   });
 
   return router;
