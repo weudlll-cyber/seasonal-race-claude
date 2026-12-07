@@ -399,26 +399,33 @@ describe('capacity under concurrent writers', () => {
   }, 30_000);
 });
 
-// D8 (the owner's decision of 2026-12-07, website mode): with `keepRaced`, a REAL registration a
-// race was started from is kept — the store refuses with RACED, in the DELETE statement itself. A
-// test round is not held by it. Without the option (standalone) nothing changes.
-describe('keepRaced: a raced real registration is kept', () => {
-  it('deletes an unraced one; refuses a raced one with RACED and keeps it', () => {
+// The owner's decision of 2026-12-07, evening (replaces D8; website mode): with `testOnly`, only a
+// test round is deleted — a REAL registration is refused with REAL_KEPT, raced or not, in the
+// DELETE statement itself. Without the option (standalone) nothing changes.
+describe('testOnly: only a test round is deleted', () => {
+  it('refuses a real registration with REAL_KEPT, raced or not, and keeps it', () => {
     const fresh = open();
-    expect(store.remove(fresh.id, TEAM, { keepRaced: true })).toBe(true);
+    expect(() => store.remove(fresh.id, TEAM, { testOnly: true })).toThrow(
+      expect.objectContaining({ code: 'REAL_KEPT' })
+    );
+    expect(store.get(fresh.id, TEAM)).not.toBeNull();
     const raced = open();
     store.markRaced(raced.id, TEAM);
-    expect(() => store.remove(raced.id, TEAM, { keepRaced: true })).toThrow(
-      expect.objectContaining({ code: 'RACED' })
+    expect(() => store.remove(raced.id, TEAM, { testOnly: true })).toThrow(
+      expect.objectContaining({ code: 'REAL_KEPT' })
     );
     expect(store.get(raced.id, TEAM)).not.toBeNull();
-    expect(store.remove(raced.id, OTHER, { keepRaced: true })).toBe(false); // another team: unknown
+    expect(store.remove(raced.id, OTHER, { testOnly: true })).toBe(false); // another team: unknown
   });
 
-  it('a raced test round is still deleted; without the option a raced one is deleted (standalone)', () => {
-    const test = open({ testRound: true });
-    store.markRaced(test.id, TEAM);
-    expect(store.remove(test.id, TEAM, { keepRaced: true })).toBe(true);
+  it('a test round is deleted before and after a race; without the option a real one is deleted', () => {
+    const before = open({ testRound: true });
+    expect(store.remove(before.id, TEAM, { testOnly: true })).toBe(true);
+    const after = open({ testRound: true });
+    store.markRaced(after.id, TEAM);
+    expect(store.remove(after.id, TEAM, { testOnly: true })).toBe(true);
+    const fresh = open();
+    expect(store.remove(fresh.id, TEAM)).toBe(true);
     const raced = open();
     store.markRaced(raced.id, TEAM);
     expect(store.remove(raced.id, TEAM)).toBe(true);

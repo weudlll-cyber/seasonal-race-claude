@@ -241,7 +241,7 @@ describe('one registration', () => {
     expect(onUsePlayers).toHaveBeenCalledTimes(1);
   });
 
-  it('standalone: a raced registration can still be deleted (D8 is website mode only)', async () => {
+  it('standalone: a raced registration can still be deleted (the website rule does not apply)', async () => {
     await showOne({ state: 'closed', racedAt: inMinutes(-5) });
     expect(screen.getByRole('button', { name: 'Delete registration' })).toBeTruthy();
     expect(screen.queryByTestId('registration-kept')).toBeNull();

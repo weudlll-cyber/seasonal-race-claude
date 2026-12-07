@@ -15,9 +15,12 @@ looks first.** This sheet is updated after every piece.
   44 px target, the race's own styling). Exceptions: the race screen and the start ceremony — no
   link, no strip (an audience sees them). Sign-in and results keep the corner link. Standalone: no
   strip, nothing changes.
-- 2026-12-07, **D8**: a director may delete a real (non-test) registration only while no race has
-  been started from it; after that the delete is refused server-side and the button is not
-  offered. Test rounds keep their own delete as built.
+- 2026-12-07, **D8** (superseded by D9, below): a director may delete a real (non-test)
+  registration only while no race has been started from it; after that the delete is refused
+  server-side and the button is not offered. Test rounds keep their own delete as built.
+- 2026-12-07 (evening), **D9, replaces D8**: in website mode a registration may be deleted ONLY if
+  it was created as a test round. A real registration is never deletable in website mode, whether
+  or not a race was started from it. Standalone: unchanged.
 
 **Sources, read-only:** the website `seasonal-entertainment` master `e6792a1`
 (`docs/GAME-INTEGRATION.md`); the kit `seasonal-kit` master `a59ca22` (`docs/HANDBOOK.md`, "Test
@@ -161,7 +164,8 @@ difference is noted below.
   (`gen-ceremony-costs.mjs --counts`, `gen-engine-reach-doc.mjs`). The CSS file reads UNKNOWN
   there, as the generator says it must for a `/* */` header.
 
-- **D8, a raced real registration is kept (the owner's decision of 2026-12-07).** Website mode:
+- **D8, a raced real registration is kept (the owner's decision of 2026-12-07) — superseded by
+  D9, see the next item; its `RACED` code and `keepRaced` option are gone.** Website mode:
   `DELETE <base>/api/registrations/:id` on a REAL registration with the raced marker answers
   **409 `RACED`** ("A race was started from this registration, so it is kept …"), the route
   family's shape for a refusal (`CLOSED` is 409 too). The rule sits in the store's DELETE
@@ -177,6 +181,31 @@ difference is noted below.
   client `RegistrationPanel.website.test.jsx` (+3), `RegistrationPanel.test.jsx` (+1, standalone
   still deletes a raced one). **Sabotage:** the store's guard emptied → 2 red (the store test and
   the route test), restored byte-for-byte, green.
+
+- **D9, only a test round is deleted (the owner's decision of 2026-12-07, evening; replaces D8).**
+  Website mode: `DELETE <base>/api/registrations/:id` on a REAL registration answers **409
+  `REAL_KEPT`** ("Only a test round can be deleted here; a real registration is kept."), raced or
+  not. The rule sits in the store's DELETE statement (`registrationStore.js` →
+  `remove(id, team, { testOnly })`: `AND test_round = 1`). `RACED` had no other user and was
+  removed (the `raced_at_ms` marker stays: it shows "Raced …"). The panel offers "Delete
+  registration" only on a test round; on a real one it shows "Kept: only test rounds can be
+  deleted." Standalone unchanged.
+  **Every path that deletes a registration, searched in the whole server:**
+  1. `DELETE /api/registrations/:id` (`routes/registrations.js` → `remove`) — website mode: test
+     rounds only (new); standalone: any, as before.
+  2. `DELETE /api/admin/test-rounds` and `DELETE /api/admin/test-rounds/:id`
+     (`routes/testRounds.js` → `removeTestRounds`) — every statement already carries
+     `test_round = 1`; unchanged.
+  3. No cleanup or retention job deletes a registration; no admin route other than (2) does; a
+     website account deletion (`accountFeed.js` → `removeOpenWebsiteEntries`) and
+     `DELETE /:id/entries/:entryId` remove single players, not registrations — unchanged.
+  Tests: server `registrationStore.test.js` (2, rewritten: a real one refused raced or not, a test
+  round deleted before and after a race, standalone deletes a real one), `testRounds.integration
+  .test.js` (3, rewritten: 409 REAL_KEPT before and after a race; a test round deleted before and
+  after a race by either delete; 404 unknown), `routes/registrations.test.js` (+1, standalone
+  deletes a real one before and after a race); client `RegistrationPanel.website.test.jsx` (3,
+  rewritten). **Sabotage:** the store's guard emptied → 2 red (the store test and the route test),
+  restored byte-for-byte, green.
 
 ## Piece 5 — the website's §12 acceptance checklist, item by item
 
@@ -253,7 +282,7 @@ Nothing.
   director's (a host or an admin), who may always enter. The server refuses the join routes on its
   own.
 - ~~**The director's existing "Delete registration"** unchanged~~ — superseded by the owner's D8.
-- **D8 applies in website mode only.** The decision names no mode; standalone keeps deleting any
+- **D8 (and now D9) apply in website mode only.** The decision names no mode; standalone keeps deleting any
   registration as today (the brief's fork rule: standalone exactly as today). One option in
   `remove` would extend it.
 - **A race of a test round counts in no evaluation** (`raceResultsInPeriod` leaves it out; K139:
@@ -274,8 +303,8 @@ Nothing.
 ## Needs the owner
 
 - ~~**The screens with no free corner for the back link**~~ — decided 2026-12-07 (D7), built.
-- ~~**The director's "Delete registration"**~~ — decided 2026-12-07 (D8), built (website mode;
-  standalone as today — his call if it should apply there too).
+- ~~**The director's "Delete registration"**~~ — decided 2026-12-07 (D8), then D9 the same
+  evening, built (website mode only; standalone as today, as D9 says).
 - **The health line** for the website's `game_health_path` (piece 4) — a change in the website's
   repository.
 - **The merge**, after his look.

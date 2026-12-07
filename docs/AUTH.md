@@ -476,7 +476,11 @@ marked in the server's side table `race_test_rounds` (never in the stored race) 
 evaluation. **In production only test runs may be deleted** (the owner's decision of 2026-12-07): an
 admin may delete one test round, or every test round of the team, each with the races started from
 it; a real registration or a real race is never touched. The browser's own copy of such a race stays
-in its race history. Details: [API.md](API.md), *Test rounds*.
+in its race history. A director's own "Delete registration" follows the same rule (the owner's
+decision of 2026-12-07, evening, which replaces D8 — "a real registration only while no race was
+started from it"): in website mode only a registration created as a test round can be deleted; a real
+one is refused with 409 `REAL_KEPT`, raced or not, and the panel does not offer the button.
+Standalone deletes as it always did. Details: [API.md](API.md), *Test rounds*.
 
 **The health address** (WEBSITE-CONTRACT-2 piece 4, the website's §6): `GET <base>/api/health` —
 `/games/race/api/health` — public, no cookie; the website's `game_health_path`.

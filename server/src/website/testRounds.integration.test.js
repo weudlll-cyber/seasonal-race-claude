@@ -359,24 +359,33 @@ describe('★ races of a test round, and deleting test runs (the owner, 2026-12-
   });
 });
 
-describe('★ D8: a real registration a race was started from is kept (the owner, 2026-12-07)', () => {
-  it('deletable before any race; refused with 409 RACED once a race was started from it', async () => {
+// The owner's decision of 2026-12-07, evening, which replaces D8: in website mode only a test round
+// is deleted; a real registration is kept whether or not a race was started from it.
+describe('★ only a test round is deleted (the owner, 2026-12-07, evening; replaces D8)', () => {
+  it('a real registration is refused with 409 REAL_KEPT, before and after a race', async () => {
     const host = await as('host');
     const fresh = open();
-    expect((await host.delete(`${BASE}/api/registrations/${fresh.id}`)).status).toBe(204);
-    expect(registrations().get(fresh.id, TEAM)).toBeNull();
+    const res = await host.delete(`${BASE}/api/registrations/${fresh.id}`);
+    expect(res.status).toBe(409);
+    expect(res.body.code).toBe('REAL_KEPT');
+    expect(res.body.error).toBe(
+      'Only a test round can be deleted here; a real registration is kept.'
+    );
+    expect(registrations().get(fresh.id, TEAM)).not.toBeNull();
 
     const raced = open();
     expect((await host.post(`${BASE}/api/registrations/${raced.id}/raced`)).status).toBe(200);
-    const res = await host.delete(`${BASE}/api/registrations/${raced.id}`);
-    expect(res.status).toBe(409);
-    expect(res.body.code).toBe('RACED');
-    expect(res.body.error).toMatch(/race was started/);
+    const after = await host.delete(`${BASE}/api/registrations/${raced.id}`);
+    expect(after.status).toBe(409);
+    expect(after.body.code).toBe('REAL_KEPT');
     expect(registrations().get(raced.id, TEAM)).not.toBeNull();
   });
 
-  it('a test round is not held by it: raced, it is still deleted, by either delete', async () => {
+  it('a test round is deleted before and after a race, by either delete', async () => {
     const host = await as('host');
+    const before = open({ testRound: true });
+    expect((await host.delete(`${BASE}/api/registrations/${before.id}`)).status).toBe(204);
+    expect(registrations().get(before.id, TEAM)).toBeNull();
     const test = open({ testRound: true });
     await host.post(`${BASE}/api/registrations/${test.id}/raced`);
     expect((await host.delete(`${BASE}/api/registrations/${test.id}`)).status).toBe(204);

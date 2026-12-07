@@ -603,23 +603,23 @@ export function createRegistrationStore(
   /**
    * Delete the registration and every name in it. True when something was deleted.
    *
-   * `keepRaced` (the owner's decision D8 of 2026-12-07, website mode): a REAL registration a race
-   * was started from is never deleted — refused with `RACED`. A test round is not held by it (it
-   * keeps its own delete). The rule is in the DELETE statement itself, so a race marked between a
-   * check and the delete cannot slip through; the read after it only names the refusal.
+   * `testOnly` (the owner's decision of 2026-12-07, evening, which replaces D8; website mode): only
+   * a registration created as a test round is deleted. A real registration is refused with
+   * `REAL_KEPT`, whether or not a race was started from it. The rule is in the DELETE statement
+   * itself; the read after it only names the refusal.
    */
-  function remove(id, team, { keepRaced = false } = {}) {
+  function remove(id, team, { testOnly = false } = {}) {
     const row = rowById(id, team);
     if (!row) return false;
-    const guard = keepRaced ? ` AND (${TEST_COLUMN} = 1 OR ${RACED_COLUMN} IS NULL)` : '';
+    const guard = testOnly ? ` AND ${TEST_COLUMN} = 1` : '';
     const { changes } = db
       .prepare(`DELETE FROM registrations WHERE id = ? AND team = ?${guard}`)
       .run(id, team);
     if (changes === 0) {
       if (!rowById(id, team)) return false;
       throw refusal(
-        'RACED',
-        'A race was started from this registration, so it is kept: only a registration no race was started from can be deleted.'
+        'REAL_KEPT',
+        'Only a test round can be deleted here; a real registration is kept.'
       );
     }
     return true;

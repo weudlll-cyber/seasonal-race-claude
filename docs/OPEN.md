@@ -122,7 +122,9 @@ because nobody looked.**
    since 2026-10-08; the exception decided 2026-12-07). Built. The owner's decisions of 2026-12-07,
    D7 (a thin strip with the back link on every screen without a free corner; none on the race
    screen and ceremony) and D8 (a real registration may be deleted only while no race was started
-   from it), are built on the same branch; open for the owner: his look and the merge.
+   from it — superseded the same evening by D9: in website mode only a test round may be deleted,
+   a real registration never), are built on the same branch; open for the owner: his look and the
+   merge.
 
 *(OFFLINE-1 left this list on 2026-10-18: the owner accepted F1, F2 and F3 that day and it is
 merged — branch `fix/offline-1`, BACKLOG PART TWO; report `reports/release/OFFLINE-1.md`.)*

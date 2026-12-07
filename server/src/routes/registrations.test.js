@@ -215,6 +215,18 @@ describe('marking it raced', () => {
     const res = await request(appAs(userA)).post('/api/registrations/no-such-id/raced');
     expect(res.status).toBe(404);
   });
+
+  // Standalone is untouched by the website rule (the owner, 2026-12-07, evening): a real
+  // registration is deleted, raced or not.
+  it('standalone: a real registration is deleted, before and after a race', async () => {
+    const app = appAs(userA);
+    const { body: fresh } = await openAs(userA);
+    expect((await request(app).delete(`/api/registrations/${fresh.id}`)).status).toBe(204);
+    const { body: raced } = await openAs(userA);
+    await request(app).post(`/api/registrations/${raced.id}/raced`);
+    expect((await request(app).delete(`/api/registrations/${raced.id}`)).status).toBe(204);
+    expect((await request(app).get(`/api/registrations/${raced.id}`)).status).toBe(404);
+  });
 });
 
 // WEBSITE-EXTRAS-1 piece 7a: "Show on the website" does not exist in standalone (the default mode

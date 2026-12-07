@@ -982,17 +982,27 @@ the rows below:
       same tab, a 44 px target, the race's own styling). Exceptions: the race screen and the start
       ceremony get no link and no strip (an audience sees them). The sign-in and result screens
       keep the link in their corner. Standalone: no strip, nothing changes.
-      **D8** — a director may delete a real (non-test) registration only while no race has been
-      started from it. Once a race was started from it (the raced marker, or a race linked to it),
+      **D8** (superseded the same evening by D9, below) — a director may delete a real (non-test)
+      registration only while no race has been started from it. Once a race was started from it (the raced marker, or a race linked to it),
       the delete is refused server-side and the button is not offered. Test rounds keep their own
       delete as built.
       **D7 built (2026-12-07):** the strip on setup (all tabs), the registration panel, the join
       page, the Dev Screen, both editors and every other website-mode screen but sign-in, results
       and `/race`; in the page's flow, 49 px high, measured at four windows down to 360 px.
-      **D8 built (2026-12-07):** website mode — the director's delete of a REAL registration a race
+      **D9 (the owner's decision of 2026-12-07, evening; replaces D8):** in website mode a
+      registration may be deleted ONLY if it was created as a test round; a real registration is
+      never deletable, whether or not a race was started from it. Standalone: unchanged.
+      **D8 built (2026-12-07; superseded by D9):** website mode — the director's delete of a REAL registration a race
       was started from answers 409 `RACED` (in the store's DELETE statement) and the panel does not
       offer the button ("Kept: a race was started from it."); a test round keeps both deletes;
       standalone unchanged.
+      **D9 built (2026-12-07):** website mode — `DELETE /api/registrations/:id` on a real
+      registration answers 409 `REAL_KEPT` ("Only a test round can be deleted here; a real
+      registration is kept."), the rule in the store's DELETE statement (`remove(…, { testOnly })`:
+      `AND test_round = 1`); `RACED` is gone. The panel offers "Delete registration" only on a test
+      round and shows "Kept: only test rounds can be deleted." on a real one. Every other delete
+      path already touches test rounds only (`removeTestRounds`); removing a player is not a
+      registration delete. Standalone unchanged.
       **The late upload (2026-12-07):** a NEW race whose `testRoundId` names no registration of the
       team (its test round deleted before a failed upload's retry) is refused 400 `TEST_ROUND_GONE`
       and leaves the client's pending queue — never stored unmarked as a real race.
