@@ -175,6 +175,17 @@ is.
 
 ### Security
 
+- **The browser app's router and a build tool updated for security advisories (2026-12-07).**
+  - React Router 7.18.2 → 7.18.7, which the app runs in production. It fixes GHSA-2rq8-3rm6-2w8f,
+    GHSA-qhgm-jj2j-75wj and GHSA-x8j4-g9rr-8j87 (high), and GHSA-mjj8-rxh9-q8f5,
+    GHSA-7m2v-44vx-v55w and GHSA-8wpx-2pj4-ggvx (moderate).
+  - cross-spawn 7.0.6 → 7.1.2, a development tool only, reached through ESLint 10.14.0 → 10.16.0. It
+    fixes GHSA-ghv9-86vm-4v8m (critical), and GHSA-m6qr-m48x-3xhh and GHSA-w3gc-668g-rf8f (high).
+  - Only `client/package-lock.json` changed, within the existing version ranges. Nothing an operator
+    or a race director sees changes.
+  - Still open (moderate, development tools only): minimatch GHSA-g3hv-75wg-m249 and
+    GHSA-c859-jr93-m5j4. The fix needs minimatch 11, which the client's `overrides` entry
+    (`^10.2.5`) does not allow. *(on `master`, 2026-12-07)*
 - `RA_TRUST_PROXY`: the number of reverse proxies the server trusts for the visitor's address
   (audit finding A5M-07). Left unset, nothing changes and the server says once at start that it
   should be set. *(on `master`, 2026-10-12)*
