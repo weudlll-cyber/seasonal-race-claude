@@ -1,7 +1,8 @@
 # MORNING-WEBSITE-CONTRACT-2 — the website contract's missing pieces (2026-12-07)
 
-**Branch:** `feat/website-contract-2`, from `master` `2a177956`. **Nothing is merged; the owner
-looks first.** This sheet is updated after every piece.
+**Branch:** `feat/website-contract-2`, from `master` `2a177956`. **Merged to `master` on 2026-12-07
+as `b23898c7`:** the owner looked at it that day through the website stand-in on his machine
+(website mode, `http://localhost:4790/`, D7 and D9 built) and approved the merge the same day.
 
 **The owner's decisions it builds on (recorded in docs/BACKLOG.md):**
 
@@ -307,4 +308,5 @@ Nothing.
   evening, built (website mode only; standalone as today, as D9 says).
 - **The health line** for the website's `game_health_path` (piece 4) — a change in the website's
   repository.
-- **The merge**, after his look.
+- ~~**The merge**, after his look~~ — looked at and approved by the owner on 2026-12-07; merged as
+  `b23898c7`.
