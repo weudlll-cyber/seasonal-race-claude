@@ -160,7 +160,22 @@ would take. Nothing was built for this piece.
 
 ## Running
 
+Nothing.
+
 ## Open
+
+- **The real-website check — NOT DRIVEN, left for later (the brief allows it).** None of its five
+  checks has a driver in `deploy/test/real-site.sh` / `real-site-race.sh`: the back link to
+  `/games`, the chat inside its sandbox, the website's "May test" grant reaching the race, "Coming
+  soon" within about 60 s for a non-tester member and a guest, and `/games/race/api/health` 200.
+  Writing them is a change to `deploy/` (and then the installer test) plus a full website install
+  in Docker; not started, so nothing was made and nothing needs removing. The same five are covered
+  locally against the stand-in and in the app's tests (pieces 1–4); a real browser on the real
+  site, Firefox and a phone included (§12 item 14), is what this would add.
+- **A still-PENDING local copy of a test race** (its first upload failed) that is uploaded after
+  its test round was deleted arrives with a `testRoundId` that names nothing, so it is stored
+  unmarked — as a real race. Rare (the upload failed AND the round was deleted before the retry);
+  closing it would need the client to drop or the server to remember deleted test-round ids.
 
 ## Forks taken (no questions; standalone and the race picture kept as today, the cheaper path)
 
@@ -193,3 +208,14 @@ would take. Nothing was built for this piece.
   — the brief's rule is the same; nothing differs.
 
 ## Needs the owner
+
+- **The screens with no free corner for the back link** (piece 1's table): the setup screen and
+  registration panel, the Dev Screen, both editors, the race screen and ceremony, and the join page
+  on a phone. The website says the owner decides (§8). One way, not taken: an in-flow strip above
+  every screen (44 px lower everywhere).
+- **The director's "Delete registration"** (REGISTRATION-1) still deletes any registration of the
+  team, real ones included. The 2026-12-07 decision speaks of test runs and races; whether a real
+  REGISTRATION may still be deleted by its director in production is his call.
+- **The health line** for the website's `game_health_path` (piece 4) — a change in the website's
+  repository.
+- **The merge**, after his look.
