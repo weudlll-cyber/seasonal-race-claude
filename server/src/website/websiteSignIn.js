@@ -22,12 +22,18 @@
 // or deleted member is refused. A role different from last time bumps the identity's epoch, which
 // ends that member's older sessions everywhere (identityStore.js).
 //
+// ── TEST ROUNDS (WEBSITE-CONTRACT-2 piece 3, the website's §4) ─────────────────────────────────
+// X-Acting-User-Can-Test (members) and X-Game-Testers-Only (members AND guests) are read here too,
+// as exactly "true", and kept in the session with the sign-in's time (testRounds.js). The guest's
+// session, empty until now, carries the testers-only flag and nothing else.
+//
 // ── HEADERS NOT USED (decided, on the sheet) ───────────────────────────────────────────────────
 // X-Acting-User-Email-Verified and X-Acting-User-Steps are accepted and NOT used: the mapping above
 // needs neither, and storing what nothing reads would be personal data kept for no purpose.
 // ============================================================
 
 import { SESSION_FIELDS } from './websiteSession.js';
+import { readTestHeaders, TEST_SESSION_FIELDS } from './testRounds.js';
 
 /** The headers, lower-cased as Node presents them. */
 export const HEADERS = Object.freeze({
@@ -122,7 +128,13 @@ export function safeReturnTo(raw, basePath) {
  * The route handler.
  * @param {{ config: object, identities: object, users: object, basePath: string }} deps
  */
-export function createWebsiteSignIn({ config, identities, users, basePath }) {
+export function createWebsiteSignIn({
+  config,
+  identities,
+  users,
+  basePath,
+  now = () => Date.now(),
+}) {
   return function websiteSignIn(req, res, next) {
     // ★ THE TWO PROOFS, BOTH, BEFORE A SINGLE IDENTITY HEADER IS LOOKED AT.
     if (
@@ -134,10 +146,13 @@ export function createWebsiteSignIn({ config, identities, users, basePath }) {
     const who = readIdentityHeaders(req.headers);
     if (!who) return res.status(400).type('text/plain').send('Bad request');
     const target = safeReturnTo(req.query.returnTo, basePath);
+    // Both answers carry the testers-only flag; only a member's carries can-test (§4).
+    const test = readTestHeaders(req.headers, now());
 
     const finish = (fill) =>
       req.session.regenerate((err) => {
         if (err) return next(err);
+        req.session[TEST_SESSION_FIELDS.testersOnly] = test.testersOnly;
         fill(req.session);
         req.session.save((err2) => (err2 ? next(err2) : res.redirect(303, target)));
       });
@@ -165,6 +180,7 @@ export function createWebsiteSignIn({ config, identities, users, basePath }) {
       return finish((s) => {
         s[SESSION_FIELDS.member] = member;
         s[SESSION_FIELDS.epoch] = identity.epoch;
+        s[TEST_SESSION_FIELDS.canTest] = test.canTest;
       });
     }
     return users
@@ -175,6 +191,7 @@ export function createWebsiteSignIn({ config, identities, users, basePath }) {
           s.sessionEpoch = record.sessionEpoch ?? 0;
           s[SESSION_FIELDS.member] = member;
           s[SESSION_FIELDS.epoch] = identity.epoch;
+          s[TEST_SESSION_FIELDS.canTest] = test.canTest;
         })
       )
       .catch(next);

@@ -6,7 +6,10 @@
 //                · the PUBLIC join link (`server/src/routes/join.js`) — read by the join page before
 //                  anyone signs in, so a 401 never redirects (`_skipAuthRedirect`);
 //                · the DIRECTOR's routes (`server/src/routes/registrations.js`) — signed in;
-//                  in website mode also "Show on the website" (WEBSITE-EXTRAS-1 piece 7a).
+//                  in website mode also "Show on the website" (WEBSITE-EXTRAS-1 piece 7a);
+//                · WEBSITE-CONTRACT-2 piece 3, website mode: "Test round" on creation, may this
+//                  visitor enter while the race is testers-only (`fetchWebsiteAccess`, public), and
+//                  an admin's delete of one test round or all of them (/api/admin/test-rounds).
 //              A refusal throws with the server's own sentence and its status (`apiCall`,
 //              services/apiClient.js).
 // ============================================================
@@ -60,9 +63,10 @@ export async function createRegistration({
   closesAt,
   websiteAccess,
   showOnWebsite,
+  testRound,
 }) {
-  // `websiteAccess` and `showOnWebsite` only in website mode (pieces 4 and 7a); without them the
-  // body is exactly the old one.
+  // `websiteAccess`, `showOnWebsite` and `testRound` only in website mode (pieces 4 and 7a,
+  // WEBSITE-CONTRACT-2); without them the body is exactly the old one. `testRound` only when true.
   const res = await apiCall(REGISTRATIONS, {
     method: 'POST',
     ...json({
@@ -72,8 +76,34 @@ export async function createRegistration({
       closesAt,
       ...(websiteAccess ? { websiteAccess } : {}),
       ...(typeof showOnWebsite === 'boolean' ? { showOnWebsite } : {}),
+      ...(testRound === true ? { testRound: true } : {}),
     }),
   });
+  return res.json();
+}
+
+// ── WEBSITE-CONTRACT-2 piece 3: test rounds (website mode) ──────────────────────────────────────
+
+/**
+ * May this visitor enter while the race is testers-only? Public, read before anyone signs in.
+ * @returns {Promise<{ mayEnter: boolean, testersOnly: boolean, seesTestRounds: boolean }>}
+ */
+export async function fetchWebsiteAccess() {
+  const res = await apiCall(`${API_BASE_URL}/api/website/access`, { _skipAuthRedirect: true });
+  return res.json();
+}
+
+/** Admin: delete one test round — the registration and the races started from it. */
+export async function deleteTestRound(id) {
+  const res = await apiCall(`${API_BASE_URL}/api/admin/test-rounds/${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+  });
+  return res.json();
+}
+
+/** Admin: delete every test round of the team. */
+export async function deleteAllTestRounds() {
+  const res = await apiCall(`${API_BASE_URL}/api/admin/test-rounds`, { method: 'DELETE' });
   return res.json();
 }
 

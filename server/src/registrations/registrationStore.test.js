@@ -20,6 +20,7 @@ import Database from 'better-sqlite3';
 import {
   addRacedColumn,
   addShowOnWebsiteColumn,
+  addTestRoundColumn,
   createRegistrationStore,
   CAPACITY_MAX,
   MAX_WINDOW_MS,
@@ -285,14 +286,58 @@ describe('marking it raced', () => {
     // and the view does not name a setting it never had.
     expect(store.get('old-1', TEAM)).not.toHaveProperty('showOnWebsite');
     expect(store.openRoundsForWebsite()).toEqual([]);
+    // WEBSITE-CONTRACT-2 piece 3: it gains test_round too, 0 — every existing row is a real round.
+    expect(store.get('old-1', TEAM)).not.toHaveProperty('testRound');
+    expect(store.testRoundOf('code-old')).toBe(false);
     expect(store.markRaced('old-1', TEAM).racedAt).toBe(at(clock));
     // Opening it a second time finds the column and adds nothing.
     store.closeDatabase();
     const again = new Database(file);
     expect(addRacedColumn(again)).toBe(false);
     expect(addShowOnWebsiteColumn(again)).toBe(false);
+    expect(addTestRoundColumn(again)).toBe(false);
     again.close();
     store = createRegistrationStore(file, { now: () => clock });
+  });
+});
+
+// WEBSITE-CONTRACT-2 piece 3: test rounds, in the store. The routes' own checks come first
+// (server/src/website/testRounds.integration.test.js); these are the store's, which hold even when a
+// route forgets.
+describe('test rounds', () => {
+  it('the choice is a boolean, stored once; a real round never names it', () => {
+    const t = open({ testRound: true });
+    const real = open();
+    expect(store.get(t.id, TEAM).testRound).toBe(true);
+    expect(store.get(real.id, TEAM)).not.toHaveProperty('testRound');
+    expect(store.testRoundOf(t.code)).toBe(true);
+    expect(store.testRoundOf(real.code)).toBe(false);
+    expect(store.testRoundOf('no-such-code')).toBeNull();
+    expect(() => open({ testRound: 'yes' })).toThrow(/testRound/);
+  });
+
+  it('★ nobody joins a test round unless the caller has allowed it', () => {
+    const t = open({ testRound: true });
+    expect(() => join_(t.code, 'Ada')).toThrow(/no registration with this link/);
+    expect(store.get(t.id, TEAM).entries).toEqual([]);
+    store.addEntry(t.code, { name: 'Tess', source: 'public', allowTestRound: true });
+    expect(store.get(t.id, TEAM).entries.map((e) => e.name)).toEqual(['Tess']);
+  });
+
+  it('★ removing test rounds removes only test rounds, of this team only', () => {
+    const t1 = open({ testRound: true });
+    const t2 = open({ testRound: true });
+    const real = open();
+    const other = open({ team: OTHER, testRound: true });
+    // One by id: a real registration's id is not a test round, and stays.
+    expect(store.removeTestRounds(TEAM, { id: real.id })).toEqual([]);
+    expect(store.removeTestRounds(TEAM, { id: t1.id })).toEqual([t1.id]);
+    // All of the team's.
+    expect(store.removeTestRounds(TEAM)).toEqual([t2.id]);
+    expect(store.get(real.id, TEAM)).not.toBeNull();
+    expect(store.get(other.id, OTHER)).not.toBeNull();
+    expect(store.get(t1.id, TEAM)).toBeNull();
+    expect(store.get(t2.id, TEAM)).toBeNull();
   });
 });
 

@@ -1,0 +1,21 @@
+/* ============================================================
+   File:        TestBadge.module.css
+   Path:        client/src/components/TestRound/TestBadge.module.css
+   Project:     RaceArena — WEBSITE-CONTRACT-2 piece 3
+   Description: The TEST badge: the registration panel's pill badges' shape (`.badgeRaced` in
+                RegistrationPanel.module.css), in the app's warning amber so it reads as "not a
+                real round" on every background it sits on.
+   ============================================================ */
+
+.badge {
+  display: inline-block;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  padding: 0.05rem 0.45rem;
+  border-radius: 999px;
+  border: 1px solid #f0a500;
+  color: #f0a500;
+  vertical-align: middle;
+  white-space: nowrap;
+}

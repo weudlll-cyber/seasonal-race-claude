@@ -299,3 +299,55 @@ describe("the stand-in's feed is the website's answer (F1)", () => {
     }
   });
 });
+
+// WEBSITE-CONTRACT-2 piece 3: the stand-in plays the website's test-round side — a "Preview Tester"
+// (can-test), the testers-only switch that changes BOTH deliveries (the sign-in header and the season
+// feed), and GET /api/public/season in the website's exact shape (its §6).
+describe("the stand-in's test rounds", () => {
+  it('its page offers "Preview Tester" and the testers-only switch', async () => {
+    const html = await (await fetch(`${origin}/`)).text();
+    expect(html).toContain('/_standin/as/tester');
+    expect(html).toContain('/_standin/testers-only/on');
+  });
+
+  it('★ the season feed, in the exact shape, public and cached a minute; the switch flips it', async () => {
+    const read = async () => {
+      const res = await fetch(`${origin}/api/public/season`);
+      expect(res.status).toBe(200);
+      expect(res.headers.get('cache-control')).toBe('public, max-age=60');
+      return res.json();
+    };
+    const before = await read();
+    expect(Object.keys(before).sort()).toEqual(['halvingDays', 'inSeason', 'testersOnly', 'v']);
+    expect(before.v).toBe(1);
+    expect(before.testersOnly).toEqual({
+      bingo: false,
+      'mini-games': false,
+      race: false,
+      cases: false,
+    });
+    await fetch(`${origin}/_standin/testers-only/on`, { redirect: 'manual' });
+    try {
+      expect((await read()).testersOnly.race).toBe(true);
+    } finally {
+      await fetch(`${origin}/_standin/testers-only/off`, { redirect: 'manual' });
+    }
+    expect((await read()).testersOnly.race).toBe(false);
+  });
+
+  it('★ the switch reaches the sign-in header: a member sees Coming soon, the tester enters', async () => {
+    await fetch(`${origin}/_standin/testers-only/on`, { redirect: 'manual' });
+    try {
+      const member = browser();
+      await member.signIn('member');
+      const m = await (await member.go(`${BASE}/api/website/access`)).json();
+      expect(m).toMatchObject({ mayEnter: false, testersOnly: true });
+      const tester = browser();
+      await tester.signIn('tester');
+      const t = await (await tester.go(`${BASE}/api/website/access`)).json();
+      expect(t).toMatchObject({ mayEnter: true, testersOnly: true, seesTestRounds: true });
+    } finally {
+      await fetch(`${origin}/_standin/testers-only/off`, { redirect: 'manual' });
+    }
+  });
+});

@@ -296,6 +296,11 @@ function SetupScreen() {
   // registration's, dropped with it (a group added, the roster emptied); read at Start Race
   // (`websiteRacersFor`), so a name edited away carries no id.
   const [websiteIds, setWebsiteIds] = useState(null);
+  // WEBSITE-CONTRACT-2 piece 3: the id of the last registration taken WHEN it is a test round,
+  // null otherwise. Carried into the race only while that registration is still the one to mark
+  // (`registrationToMark`), i.e. while the roster is still its players — so a race of other names
+  // is never marked test.
+  const [testRoundTaken, setTestRoundTaken] = useState(null);
   const noteRoster = (event) => {
     setRegistrationToMark((id) => nextRegistrationToMark(id, event));
     if (event.type === 'group' || (event.type === 'names' && event.count === 0)) {
@@ -309,9 +314,10 @@ function SetupScreen() {
   // Follow-up 2: the race's event name becomes "<brand profile's event name> – <registration's>",
   // built from the PROFILE, not the field, so a second registration replaces the first one's part;
   // the Settings field shows it and stays editable.
-  function handleUseRegisteredPlayers({ id, names, trackId, eventName, entries }) {
+  function handleUseRegisteredPlayers({ id, names, trackId, eventName, entries, testRound }) {
     setPlayers(names.map((name) => ({ name })));
     setWebsiteIds(websiteIdsByName(entries));
+    setTestRoundTaken(testRound === true ? id : null);
     setSelectedTrackId(trackId);
     setPlayersMode('names');
     noteRoster({ type: 'take', id });
@@ -1040,6 +1046,9 @@ function SetupScreen() {
     // last-race record — one draw, two consumers, no chance of them disagreeing.
     const startSeed = resolveQuickTestSeed(raceSeed).seed;
     const websiteRacers = websiteRacersFor(players, websiteIds);
+    // WEBSITE-CONTRACT-2: a test round's race, only while the roster is still that round's.
+    const testRoundId =
+      testRoundTaken && testRoundTaken === registrationToMark ? testRoundTaken : null;
     const race = {
       racers: players,
       trackId: selectedTrackId,
@@ -1080,6 +1089,10 @@ function SetupScreen() {
       // WEBSITE-EMBED-1 piece 6: which racers are website members, beside the race and only when
       // there are any — never an engine input; the result screen records it with the race.
       ...(websiteRacers ? { websiteRacers } : {}),
+      // WEBSITE-CONTRACT-2 piece 3: the TEST registration this race was started from, beside the
+      // race and only then — never an engine input; it shows the TEST badge on the race, ceremony
+      // and result screens, and the result screen sends it up beside the race (raceHistory.js).
+      ...(testRoundId ? { testRoundId } : {}),
       timestamp: new Date().toISOString(),
     };
     sessionStorage.setItem('activeRace', JSON.stringify(race));
@@ -1340,6 +1353,7 @@ function SetupScreen() {
                   raceDefaults={raceDefaults}
                   selectedTrackId={selectedTrackId}
                   onUsePlayers={handleUseRegisteredPlayers}
+                  isAdmin={user?.role === 'admin'}
                 />
               ) : (
                 <>

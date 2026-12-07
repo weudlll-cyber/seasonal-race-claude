@@ -11,7 +11,8 @@
 //
 // ── ITS OWN FILE: `DATA_ROOT/registrations.sqlite` ─────────────────────────────────────────────
 // Not a table in `races.sqlite`, for the reason `raceStore.js` keeps sessions out of its file: the
-// lifetimes disagree. Stored races are immutable by trigger and kept forever; a registration is
+// lifetimes disagree. Stored races are immutable by trigger and kept forever (a test-round race is the
+// one exception, WEBSITE-CONTRACT-2); a registration is
 // edited (closed, extended, names removed) and deleted when the director is done with it. Putting
 // mutable rows beside the immutability triggers would make "every table in this file refuses
 // UPDATE" untrue. There is no `RA_*` override for the path: tests isolate it through `RA_DATA_DIR`
@@ -55,6 +56,15 @@
 // route supplies that default, routes/registrations.js);
 // NULL elsewhere. `openRoundsForWebsite` reads the marked ones that are open now, for the website's
 // open-rounds contract (website/openRounds.js) — never a name, an entry or the internal id.
+//
+// ── WEBSITE-CONTRACT-2 piece 3: TEST ROUNDS (the website's GAME-INTEGRATION.md §4, K139) ───────
+// `test_round` (1 | 0) is added the same way, check-then-alter, but NOT NULL DEFAULT 0, so every
+// existing registration reads as a real one. It is set at creation (website mode, a host or an
+// admin's choice) and NEVER updated: no statement in this file writes it after the INSERT. A test
+// registration is never listed by `openRoundsForWebsite`, and its code is unknown to everyone but a
+// tester, a host or an admin (routes/join.js). Deleting test rounds is the ONE delete here that is
+// not the director's: `removeTestRounds` — every statement carries `test_round = 1`, so a real
+// registration cannot be reached by it (the owner's decision of 2026-12-07).
 // ============================================================
 
 import Database from 'better-sqlite3';
@@ -171,6 +181,20 @@ function addColumnIfMissing(db, column, type) {
   return true;
 }
 
+/** The column a test round's mark is stored in (WEBSITE-CONTRACT-2 piece 3); see the header. */
+const TEST_COLUMN = 'test_round';
+
+/**
+ * Add `test_round` to a table that predates it. NOT NULL DEFAULT 0: every existing registration is
+ * a real one, and SQLite fills the default into existing rows when the column is added.
+ *
+ * @param {import('better-sqlite3').Database} db
+ * @returns {boolean} true when the column was added
+ */
+export function addTestRoundColumn(db) {
+  return addColumnIfMissing(db, TEST_COLUMN, 'INTEGER NOT NULL DEFAULT 0');
+}
+
 /**
  * Add `website_access` to a table that predates it. Nullable, no default: NULL is "opened outside
  * website mode" — the link works as it always did.
@@ -229,6 +253,7 @@ export function createRegistrationStore(
   addRacedColumn(db);
   addWebsiteAccessColumn(db);
   addShowOnWebsiteColumn(db);
+  addTestRoundColumn(db);
 
   const isClosed = (row, at) => row.closed_early_ms != null || at >= row.closes_at_ms;
 
@@ -264,6 +289,8 @@ export function createRegistrationStore(
       racedAt: iso(row.raced_at_ms),
       ...(row.website_access ? { websiteAccess: row.website_access } : {}),
       ...(row[SHOW_COLUMN] != null ? { showOnWebsite: row[SHOW_COLUMN] === 1 } : {}),
+      // Present only on a test round, so a real registration's view is the view it always was.
+      ...(row[TEST_COLUMN] === 1 ? { testRound: true } : {}),
       state: isClosed(row, at) ? 'closed' : 'open',
       taken,
       placesLeft: Math.max(0, row.capacity - taken),
@@ -294,6 +321,8 @@ export function createRegistrationStore(
       state: isClosed(row, now()) ? 'closed' : 'open',
       closesAt: iso(row.closes_at_ms),
       ...(row.website_access ? { websiteAccess: row.website_access } : {}),
+      // Only a tester, a host or an admin ever receives a test round's view (routes/join.js).
+      ...(row[TEST_COLUMN] === 1 ? { testRound: true } : {}),
     };
   }
 
@@ -335,8 +364,10 @@ export function createRegistrationStore(
    *
    * @param {{ team: string, createdBy: string, trackId: string, trackName: string,
    *           capacity: number, eventName?: string|null, closesAt: string,
-   *           websiteAccess?: 'members'|'anyone'|null, showOnWebsite?: boolean|null }} input
-   *        `websiteAccess` and `showOnWebsite` only in website mode (null elsewhere)
+   *           websiteAccess?: 'members'|'anyone'|null, showOnWebsite?: boolean|null,
+   *           testRound?: boolean }} input
+   *        `websiteAccess` and `showOnWebsite` only in website mode (null elsewhere); `testRound`
+   *        only from a host or an admin in website mode (the route decides), false otherwise
    */
   function create({
     team,
@@ -348,6 +379,7 @@ export function createRegistrationStore(
     closesAt,
     websiteAccess = null,
     showOnWebsite = null,
+    testRound = false,
   }) {
     if (!isWellFormedTeam(team)) {
       throw refusal('INVALID_TEAM', 'A registration needs the team of the user who opens it.');
@@ -368,11 +400,15 @@ export function createRegistrationStore(
     if (showOnWebsite !== null && typeof showOnWebsite !== 'boolean') {
       throw refusal('INVALID_REGISTRATION', 'showOnWebsite must be true or false.');
     }
+    if (typeof testRound !== 'boolean') {
+      throw refusal('INVALID_REGISTRATION', 'testRound must be true or false.');
+    }
+    // ★ The ONLY write of the test mark: this INSERT. Nothing below ever updates it.
     db.prepare(
       `INSERT INTO registrations (id, code, team, team_normalized, created_by, track_id, track_name,
          capacity, event_name, created_at_ms, opens_at_ms, closes_at_ms, closed_early_ms,
-         website_access, ${SHOW_COLUMN})
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?)`
+         website_access, ${SHOW_COLUMN}, ${TEST_COLUMN})
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?)`
     ).run(
       id,
       newRegistrationCode(),
@@ -387,7 +423,8 @@ export function createRegistrationStore(
       at,
       closesAtMs,
       websiteAccess,
-      showOnWebsite === null ? null : Number(showOnWebsite)
+      showOnWebsite === null ? null : Number(showOnWebsite),
+      Number(testRound)
     );
     return toDirectorView(rowById(id, team), { withEntries: true });
   }
@@ -487,7 +524,8 @@ export function createRegistrationStore(
     return db
       .prepare(
         `SELECT * FROM registrations
-          WHERE ${SHOW_COLUMN} = 1 AND closed_early_ms IS NULL AND closes_at_ms > ?
+          WHERE ${SHOW_COLUMN} = 1 AND ${TEST_COLUMN} = 0
+            AND closed_early_ms IS NULL AND closes_at_ms > ?
           ORDER BY closes_at_ms, created_at_ms LIMIT ?`
       )
       .all(at, OPEN_ROUNDS_MAX)
@@ -531,6 +569,37 @@ export function createRegistrationStore(
       .run(String(websiteUserId), at).changes;
   }
 
+  /**
+   * WEBSITE-CONTRACT-2 (the owner's decision of 2026-12-07): delete TEST registrations of this team
+   * — the one given by `id`, or all of them when `id` is omitted — with every name in them. ★ Both
+   * statements carry `test_round = 1` and the team: a real registration, or another team's, cannot
+   * be reached whatever id is passed. One transaction, so the ids returned are exactly the rows
+   * deleted (the caller deletes the races started from them, routes/testRounds.js).
+   *
+   * @param {string} team
+   * @param {{ id?: string }} [which]
+   * @returns {string[]} the ids of the deleted test registrations ([] when none matched)
+   */
+  const removeTestRounds = db.transaction((team, { id } = {}) => {
+    if (!isWellFormedTeam(team)) return [];
+    const one = id !== undefined;
+    if (one && typeof id !== 'string') return [];
+    const where = `team_normalized = ? AND ${TEST_COLUMN} = 1${one ? ' AND id = ?' : ''}`;
+    const args = one ? [normalizeTeam(team), id] : [normalizeTeam(team)];
+    const ids = db
+      .prepare(`SELECT id FROM registrations WHERE ${where}`)
+      .all(...args)
+      .map((r) => r.id);
+    db.prepare(`DELETE FROM registrations WHERE ${where}`).run(...args);
+    return ids;
+  });
+
+  /** True when the registration behind `code` is a test round; null when there is none. */
+  function testRoundOf(code) {
+    const row = rowByCode(code);
+    return row ? row[TEST_COLUMN] === 1 : null;
+  }
+
   /** Delete the registration and every name in it. True when something was deleted. */
   function remove(id, team) {
     const row = rowById(id, team);
@@ -545,67 +614,79 @@ export function createRegistrationStore(
    * external id is not already in it, and there is a place left.
    *
    * @param {string} code
-   * @param {{ name: unknown, source: 'public'|'integration'|'website', externalId?: unknown }} input
+   * @param {{ name: unknown, source: 'public'|'integration'|'website', externalId?: unknown,
+   *           allowTestRound?: boolean }} input  `allowTestRound` only after the caller has
+   *           checked that the joiner is a tester, a host or an admin; otherwise a test round is
+   *           NOT_FOUND
    * @returns {{ entry: {id: string, name: string}, number: number, capacity: number,
    *            placesLeft: number }}  `number` is the new entry's place in the list, which is the
    *            count after the insert, since a new name is always the last to arrive
    */
-  const addEntryTransaction = db.transaction((code, { name, source, externalId }) => {
-    const row = rowByCode(code);
-    if (!row) throw refusal('NOT_FOUND', 'There is no registration with this link.');
-    const at = now();
-    if (isClosed(row, at)) throw refusal('CLOSED', 'Registration is closed.');
+  const addEntryTransaction = db.transaction(
+    (code, { name, source, externalId, allowTestRound }) => {
+      const row = rowByCode(code);
+      // ★ A test round is NOT FOUND unless the caller has checked who is joining (WEBSITE-CONTRACT-2:
+      // only a tester, a host or an admin; routes/join.js). Deny by default, so the integration seam
+      // and any later caller cannot add a name to one.
+      if (!row || (row[TEST_COLUMN] === 1 && allowTestRound !== true)) {
+        throw refusal('NOT_FOUND', 'There is no registration with this link.');
+      }
+      const at = now();
+      if (isClosed(row, at)) throw refusal('CLOSED', 'Registration is closed.');
 
-    if (typeof name !== 'string' || !name.trim()) {
-      throw refusal('INVALID_NAME', 'Please enter your name.');
-    }
-    const trimmed = name.trim();
-    // NAME-LIMIT-1's rule: an over-long name is refused with the reason, never trimmed.
-    if (!isNameLengthValid(trimmed)) throw refusal('INVALID_NAME', nameTooLongMessage([trimmed]));
-    const key = playerNameKey(trimmed);
+      if (typeof name !== 'string' || !name.trim()) {
+        throw refusal('INVALID_NAME', 'Please enter your name.');
+      }
+      const trimmed = name.trim();
+      // NAME-LIMIT-1's rule: an over-long name is refused with the reason, never trimmed.
+      if (!isNameLengthValid(trimmed)) throw refusal('INVALID_NAME', nameTooLongMessage([trimmed]));
+      const key = playerNameKey(trimmed);
 
-    if (!ENTRY_SOURCES.includes(source)) throw new Error(`unknown entry source: ${source}`);
-    // An integration names its player, and a website entry its member (OWNER-6), by external id.
-    const keyed = source === 'integration' || source === 'website';
-    const external = keyed ? externalId : null;
-    if (keyed && (typeof external !== 'string' || !external.trim())) {
-      throw refusal('INVALID_ENTRY', 'externalId is required.');
-    }
+      if (!ENTRY_SOURCES.includes(source)) throw new Error(`unknown entry source: ${source}`);
+      // An integration names its player, and a website entry its member (OWNER-6), by external id.
+      const keyed = source === 'integration' || source === 'website';
+      const external = keyed ? externalId : null;
+      if (keyed && (typeof external !== 'string' || !external.trim())) {
+        throw refusal('INVALID_ENTRY', 'externalId is required.');
+      }
 
-    const clash = db
-      .prepare('SELECT name FROM registration_entries WHERE registration_id = ? AND name_key = ?')
-      .get(row.id, key);
-    if (clash) {
-      // The same rule that refuses a name twice in one race (the owner's decision of 2026-10-04).
-      throw refusal(
-        'DUPLICATE_NAME',
-        `The name "${clash.name}" is already registered for this race. Please choose a different ` +
-          'name (capitals and extra spaces do not make a name different).'
-      );
-    }
-    if (
-      external != null &&
-      db
-        .prepare('SELECT 1 FROM registration_entries WHERE registration_id = ? AND external_id = ?')
-        .get(row.id, external)
-    ) {
-      throw refusal('DUPLICATE_EXTERNAL_ID', 'This player is already registered for this race.');
-    }
-    if (countOf(row.id) >= row.capacity) throw refusal('FULL', 'This race is full.');
+      const clash = db
+        .prepare('SELECT name FROM registration_entries WHERE registration_id = ? AND name_key = ?')
+        .get(row.id, key);
+      if (clash) {
+        // The same rule that refuses a name twice in one race (the owner's decision of 2026-10-04).
+        throw refusal(
+          'DUPLICATE_NAME',
+          `The name "${clash.name}" is already registered for this race. Please choose a different ` +
+            'name (capitals and extra spaces do not make a name different).'
+        );
+      }
+      if (
+        external != null &&
+        db
+          .prepare(
+            'SELECT 1 FROM registration_entries WHERE registration_id = ? AND external_id = ?'
+          )
+          .get(row.id, external)
+      ) {
+        throw refusal('DUPLICATE_EXTERNAL_ID', 'This player is already registered for this race.');
+      }
+      if (countOf(row.id) >= row.capacity) throw refusal('FULL', 'This race is full.');
 
-    const id = randomUUID();
-    db.prepare(
-      `INSERT INTO registration_entries (id, registration_id, name, name_key, source, external_id,
+      const id = randomUUID();
+      db.prepare(
+        `INSERT INTO registration_entries (id, registration_id, name, name_key, source, external_id,
          created_at_ms) VALUES (?, ?, ?, ?, ?, ?, ?)`
-    ).run(id, row.id, trimmed, key, source, external, at);
-    const taken = countOf(row.id);
-    return {
-      entry: { id, name: trimmed },
-      number: taken,
-      capacity: row.capacity,
-      placesLeft: row.capacity - taken,
-    };
-  });
+      ).run(id, row.id, trimmed, key, source, external, at);
+      const taken = countOf(row.id);
+      return {
+        entry: { id, name: trimmed },
+        number: taken,
+        capacity: row.capacity,
+        placesLeft: row.capacity - taken,
+      };
+    }
+  );
   // ★ IMMEDIATE: the write lock is taken BEFORE the count is read. A deferred transaction would let
   // a second connection read the same count and then fail its write with SQLITE_BUSY instead of
   // waiting; immediate makes it wait (better-sqlite3's busy timeout) and then count again.
@@ -663,6 +744,8 @@ export function createRegistrationStore(
     removeEntry,
     removeOpenWebsiteEntries,
     remove,
+    removeTestRounds,
+    testRoundOf,
     addEntry,
     publicInfo,
     ownEntry,

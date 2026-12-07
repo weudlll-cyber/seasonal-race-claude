@@ -85,6 +85,11 @@
    `max-height` is the viewport minus the screen's own 10 px padding, top and bottom. `min-height: 0`
    is what lets the scoreboard below actually shrink inside a flex column — without it a flex item
    refuses to go below its content height and the cap would do nothing. */
+/* WEBSITE-CONTRACT-2 piece 3: the TEST badge heads the column, at its own width. */
+.race-test-badge {
+  align-self: flex-start;
+}
+
 .race-hud {
   display: flex;
   flex-direction: column;

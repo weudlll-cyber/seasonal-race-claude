@@ -28,12 +28,20 @@
 // the owner's decisions of 2026-11-13), in the same
 // column — after the form, so on a phone it never pushes the form down. Members and guests see what
 // the website's embed shows them. Standalone renders nothing for it.
+//
+// ── WEBSITE MODE ONLY: TEST ROUNDS (WEBSITE-CONTRACT-2 piece 3) ───────────────────────────────
+// A test round's page carries the TEST badge beside its title. While the race is for testers only,
+// the server answers this page's read with 403 TESTERS_ONLY for anyone not a tester, host or admin,
+// and the page shows the same "Coming soon" notice App.jsx's TestersOnlyGate shows — so a page left
+// open turns to it on its next ask. A test round the visitor may not see answers 404: "not valid".
 // ============================================================
 
 import { useCallback, useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import LegalFooter from '../../components/LegalFooter/LegalFooter.jsx';
 import WebsiteChat from '../../components/WebsiteChat/WebsiteChat.jsx';
+import TestBadge from '../../components/TestRound/TestBadge.jsx';
+import { ComingSoonNotice } from '../../components/TestRound/TestersOnlyGate.jsx';
 import { fetchJoinInfo, joinRegistration } from '../../services/registrationApi.js';
 import { formatTimeLeft, msUntil } from '../../modules/registration/timeLeft.js';
 // NAME-LIMIT-1's one home: the field stops at the same length the server refuses beyond.
@@ -53,7 +61,8 @@ function sentenceFor(err) {
 export default function JoinPage() {
   const { code } = useParams();
   const [info, setInfo] = useState(null); // null while the first answer is on its way
-  const [loadError, setLoadError] = useState(null); // { unknown: boolean, text: string }
+  // { unknown: boolean, comingSoon: boolean, text: string }
+  const [loadError, setLoadError] = useState(null);
   const [name, setName] = useState('');
   const [busy, setBusy] = useState(false);
   const [refusal, setRefusal] = useState('');
@@ -66,6 +75,8 @@ export default function JoinPage() {
     } catch (err) {
       setLoadError({
         unknown: err?.status === 404,
+        // The read is refused only for testers-only (server/src/routes/join.js, website mode).
+        comingSoon: err?.status === 403,
         text: err?.status === 404 ? 'This registration link is not valid.' : sentenceFor(err),
       });
     }
@@ -110,6 +121,8 @@ export default function JoinPage() {
       load();
     }
   }
+
+  if (loadError?.comingSoon) return <ComingSoonNotice />;
 
   let body;
   if (loadError?.unknown) {
@@ -174,7 +187,9 @@ export default function JoinPage() {
   return (
     <div className={styles.screen}>
       <main className={styles.page}>
-        <h1 className={styles.title}>{info?.eventName || 'Race registration'}</h1>
+        <h1 className={styles.title}>
+          {info?.eventName || 'Race registration'} <TestBadge show={info?.testRound === true} />
+        </h1>
         {info && (
           <dl className={styles.facts}>
             <div>

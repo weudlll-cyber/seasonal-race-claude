@@ -39,6 +39,10 @@
 // here with the pending race and goes up BESIDE it (`toServerPayload`); the server keeps it out of
 // the stored race, whose bytes and id are the same with or without it (the owner's decision of
 // 2026-11-11, OWNER-3).
+//
+// ★ WEBSITE-CONTRACT-2 piece 3 (2026-12-07): `testRoundId` — the TEST registration a race was
+// started from — travels the same way and only then: at the top of the entry, up BESIDE the race,
+// never in it. The server marks the race as a test race when the id is a test round of the team.
 // ============================================================
 
 import { storageGet, storageSet, KEYS, newId } from './storage/storage';
@@ -114,6 +118,8 @@ export function buildHistoryEntry(parsed) {
     raceSource: race.raceSource ?? null,
     // WEBSITE-EMBED-1 piece 6: present only when the race had website members (see the header).
     ...(race.websiteRacers?.length ? { websiteRacers: race.websiteRacers } : {}),
+    // WEBSITE-CONTRACT-2: present only for a race started from a test registration.
+    ...(typeof race.testRoundId === 'string' ? { testRoundId: race.testRoundId } : {}),
     winners: order.slice(0, PODIUM_PLACES).map((r) => r.name),
     finishOrder: order,
 
@@ -172,6 +178,8 @@ export function toServerPayload(entry) {
     raceSource: entry.raceSource ?? null,
     // WEBSITE-EMBED-1 piece 6: beside the race, never part of it — absent when the entry has none.
     ...(entry.websiteRacers?.length ? { websiteRacers: entry.websiteRacers } : {}),
+    // WEBSITE-CONTRACT-2: beside the race too, only for a test round's race.
+    ...(typeof entry.testRoundId === 'string' ? { testRoundId: entry.testRoundId } : {}),
   };
 }
 

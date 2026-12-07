@@ -43,6 +43,14 @@
 // last, so it never pushes the controls down — but NOT while the full-screen QR stage is up: that
 // stage is shown to an audience. Standalone renders nothing for it.
 //
+// ── WEBSITE MODE ONLY: TEST ROUNDS (WEBSITE-CONTRACT-2 piece 3, the website's §4 / the kit's K139) ──
+// A "Test round" box on the form, OFF by default; the server stores the choice once and never
+// changes it. A test registration carries the TEST badge (components/TestRound/TestBadge.jsx) on its
+// card and its detail, and "Use these players" hands `testRound` on, so the race started from it is
+// marked server-side (SetupScreen.jsx). An admin (`isAdmin`, from SetupScreen) may delete one test
+// round, or every test round of the team, each with its races — the only deletion of races there is
+// (the owner's decision of 2026-12-07); a registration that is not a test round shows neither.
+//
 // ── THE CONTROLS LOOK LIKE THE REST OF THE APP (the owner's look of 2026-11-13) ──────────────────
 // Every button on the list and the detail is one of the Setup screen's own: `.secondary` and
 // `.danger` compose its secondary button (`quickTestBtn`, the outline button beside Start Race),
@@ -57,10 +65,13 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import QrCode from '../../components/QrCode/QrCode.jsx';
 import QrShareButtons from '../../components/QrCode/QrShareButtons.jsx';
 import WebsiteChat from '../../components/WebsiteChat/WebsiteChat.jsx';
+import TestBadge from '../../components/TestRound/TestBadge.jsx';
 import {
   closeRegistration,
   createRegistration,
+  deleteAllTestRounds,
   deleteRegistration,
+  deleteTestRound,
   extendRegistration,
   fetchRegistration,
   listRegistrations,
@@ -127,7 +138,13 @@ const errorText = (err) => err?.message || 'Something went wrong. Try again.';
  *           onUsePlayers: (p: { id: string, names: string[], trackId: string,
  *                               eventName: string|null, entries?: object[] }) => void }} props
  */
-export default function RegistrationPanel({ tracks, raceDefaults, selectedTrackId, onUsePlayers }) {
+export default function RegistrationPanel({
+  tracks,
+  raceDefaults,
+  selectedTrackId,
+  onUsePlayers,
+  isAdmin = false,
+}) {
   const [list, setList] = useState(null);
   const [shown, setShown] = useState(null); // the registration open in the panel, with its names
   const [error, setError] = useState('');
@@ -208,13 +225,26 @@ export default function RegistrationPanel({ tracks, raceDefaults, selectedTrackI
             return null;
           })
         }
+        onDeleteTestRound={
+          SITE_MODE === 'website' && isAdmin && shown.testRound === true
+            ? () =>
+                act(async () => {
+                  await deleteTestRound(shown.id);
+                  setShown(null);
+                  return null;
+                })
+            : null
+        }
         onUsePlayers={() =>
           onUsePlayers({
             id: shown.id,
             names: shown.entries.map((e) => e.name),
             // WEBSITE-EMBED-1 piece 6: in website mode the entries too, so the race knows its
-            // website members; standalone hands over exactly what it always did.
-            ...(SITE_MODE === 'website' ? { entries: shown.entries } : {}),
+            // website members; WEBSITE-CONTRACT-2 piece 3: and whether it is a test round, so a race
+            // started from one is marked. Standalone hands over exactly what it always did.
+            ...(SITE_MODE === 'website'
+              ? { entries: shown.entries, testRound: shown.testRound === true }
+              : {}),
             trackId: shown.trackId,
             eventName: shown.eventName,
           })
@@ -244,6 +274,26 @@ export default function RegistrationPanel({ tracks, raceDefaults, selectedTrackI
         </p>
       )}
       {!anyOpen && listBlock}
+      {SITE_MODE === 'website' && isAdmin && (
+        <div className={styles.row}>
+          <button
+            type="button"
+            className={styles.danger}
+            data-testid="delete-all-test-rounds"
+            onClick={() => {
+              if (
+                window.confirm('Delete every test round of the team, and every race run from one?')
+              )
+                act(async () => {
+                  await deleteAllTestRounds();
+                  return null;
+                });
+            }}
+          >
+            Delete all test rounds
+          </button>
+        </div>
+      )}
       <WebsiteChat className={styles.chatButton} />
     </div>
   );
@@ -260,6 +310,8 @@ function OpenForm({ tracks, raceDefaults, selectedTrackId, now, onOpen }) {
   // WEBSITE-EXTRAS-1 piece 7a (OWNER-4): listed on the website while the box is ticked — asked
   // ONLY in website mode, ON by default (the owner's decision of 2026-11-13).
   const [showOnWebsite, setShowOnWebsiteChoice] = useState(true);
+  // WEBSITE-CONTRACT-2 piece 3: a test round — asked ONLY in website mode, OFF by default.
+  const [testRound, setTestRound] = useState(false);
   const [busy, setBusy] = useState(false);
 
   const track = tracks.find((t) => t.id === trackId) ?? null;
@@ -285,7 +337,7 @@ function OpenForm({ tracks, raceDefaults, selectedTrackId, now, onOpen }) {
         capacity,
         eventName: eventName.trim(),
         closesAt,
-        ...(SITE_MODE === 'website' ? { websiteAccess, showOnWebsite } : {}),
+        ...(SITE_MODE === 'website' ? { websiteAccess, showOnWebsite, testRound } : {}),
       });
     } finally {
       setBusy(false);
@@ -371,6 +423,25 @@ function OpenForm({ tracks, raceDefaults, selectedTrackId, now, onOpen }) {
       {SITE_MODE === 'website' && (
         <ShowOnWebsiteBox checked={showOnWebsite} onChange={setShowOnWebsiteChoice} />
       )}
+      {SITE_MODE === 'website' && (
+        <>
+          <div className={styles.durations}>
+            <label className={styles.choice}>
+              <input
+                type="checkbox"
+                checked={testRound}
+                onChange={(e) => setTestRound(e.target.checked)}
+                data-testid="registration-test-round"
+              />
+              Test round
+            </label>
+          </div>
+          <p className={styles.muted}>
+            Only testers, hosts and admins see it, and its races count nowhere. It cannot be changed
+            later.
+          </p>
+        </>
+      )}
       <button
         className={styles.primary}
         type="submit"
@@ -444,7 +515,7 @@ function RegistrationList({ list, now, onShow }) {
                   <span className={isOpen ? styles.badgeOpen : styles.badgeClosed}>
                     {isOpen ? 'Open' : 'Closed'}
                   </span>{' '}
-                  <RacedBadge racedAt={r.racedAt} />
+                  <RacedBadge racedAt={r.racedAt} /> <TestBadge show={r.testRound === true} />
                 </div>
                 <div className={styles.muted}>
                   {r.trackName} · {r.taken} of {r.capacity} places ·{' '}
@@ -497,6 +568,7 @@ function RegistrationView({
   onRemove,
   onShowOnWebsite,
   onDelete,
+  onDeleteTestRound,
   onUsePlayers,
 }) {
   const [stage, setStage] = useState(false);
@@ -515,7 +587,8 @@ function RegistrationView({
         ← Back to all registrations
       </button>
       <h3 className={styles.subTitle}>
-        {r.eventName || 'Registration'} <RacedBadge racedAt={r.racedAt} />
+        {r.eventName || 'Registration'} <RacedBadge racedAt={r.racedAt} />{' '}
+        <TestBadge show={r.testRound === true} />
       </h3>
       <p className={styles.muted}>Track: {r.trackName}</p>
 
@@ -661,6 +734,19 @@ function RegistrationView({
         >
           Delete registration
         </button>
+        {onDeleteTestRound && (
+          <button
+            type="button"
+            className={styles.danger}
+            data-testid="delete-test-round"
+            onClick={() => {
+              if (window.confirm('Delete this test round and every race run from it?'))
+                onDeleteTestRound();
+            }}
+          >
+            Delete test round and its races
+          </button>
+        )}
       </div>
 
       {/* The chat is for the director's page only, never on the stage shown to an audience. */}

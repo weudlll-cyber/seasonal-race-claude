@@ -46,8 +46,15 @@ export function getDefaultRegistrationStore() {
 const CREATE_FIELDS = new Set(['trackId', 'capacity', 'eventName', 'closesAt']);
 // WEBSITE-EMBED-1 piece 4: in website mode a registration also says who may join. In standalone the
 // field stays unknown, so a body that names it is refused exactly as before.
-// Website mode adds who may join (piece 4) and "Show on the website" (WEBSITE-EXTRAS-1 piece 7a).
-const WEBSITE_CREATE_FIELDS = new Set([...CREATE_FIELDS, 'websiteAccess', 'showOnWebsite']);
+// Website mode adds who may join (piece 4), "Show on the website" (WEBSITE-EXTRAS-1 piece 7a) and
+// "Test round" (WEBSITE-CONTRACT-2 piece 3: set at creation, never changed; only a host or an admin
+// reaches this route in website mode — every director there is one).
+const WEBSITE_CREATE_FIELDS = new Set([
+  ...CREATE_FIELDS,
+  'websiteAccess',
+  'showOnWebsite',
+  'testRound',
+]);
 const EXTEND_FIELDS = new Set(['closesAt']);
 const SHOW_FIELDS = new Set(['show']);
 
@@ -110,6 +117,8 @@ export function createRegistrationsRouter({ store, tracks } = {}) {
         // Website mode: shown unless the director unticked it (the owner's decision of 2026-11-13:
         // on by default, the same default as the form); standalone stores nothing.
         showOnWebsite: website ? (body.showOnWebsite ?? true) : null,
+        // WEBSITE-CONTRACT-2: off unless chosen; the store refuses anything but a boolean.
+        testRound: website ? (body.testRound ?? false) : false,
       });
       return res.status(201).json(created);
     } catch (err) {

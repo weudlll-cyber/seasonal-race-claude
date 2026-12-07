@@ -50,6 +50,17 @@
 //              websiteLegalPages.js, imported here), so the race's legal links in website mode land
 //              on a page that says where they are. They carry no legal text of the website's.
 //
+//              WEBSITE-CONTRACT-2 piece 3 (test rounds, the website's GAME-INTEGRATION.md §4):
+//                · a fifth fake member, "Preview Tester" (a member with the website's "May test"
+//                  grant for the race): X-Acting-User-Can-Test true, as for the admin; false for the
+//                  others (hosting is not testing);
+//                · a testers-only switch on its page, as the race's card set to "Coming soon": it
+//                  changes BOTH deliveries the website makes — X-Game-Testers-Only on the sign-in's
+//                  answer (member and guest alike) and `testersOnly.race` in its season feed;
+//                · GET /api/public/season in the website's exact shape (its server/src/season/
+//                  routes.js; `Cache-Control: public, max-age=60`), the feed the race reads server to
+//                  server at RA_WEBSITE_FEED_URL's origin.
+//
 // Usage:
 //   node scripts/website-standin.mjs --port=4790 --target=http://127.0.0.1:4791 \
 //        --base=/games/race --secret-file=<path> --token-file=<path>
@@ -76,21 +87,49 @@ export const FAKE_MEMBERS = {
     name: 'Mia Member',
     roles: 'member',
     canHost: false,
+    canTest: false,
   },
   host: {
     id: '9002',
     name: 'Hugo Host',
     roles: 'member',
     canHost: true,
+    canTest: false,
   },
   admin: {
     id: '9003',
     name: 'Ada Admin',
     roles: 'member,admin',
     canHost: true,
+    // The website says true for every admin (its §4).
+    canTest: true,
+  },
+  tester: {
+    id: '9004',
+    name: 'Preview Tester',
+    roles: 'member',
+    canHost: false,
+    canTest: true,
   },
   guest: null,
 };
+
+/** The website's season feed path and the embedded games it lists (its server/src/games/embedded.js). */
+export const SEASON_PATH = '/api/public/season';
+const EMBEDDED_SLUGS = ['bingo', 'mini-games', 'race', 'cases'];
+
+/**
+ * The season feed in the website's exact shape (its docs/GAME-INTEGRATION.md §6, "Season feed"),
+ * with the race's `testersOnly` from the stand-in's switch. The season values are fixed examples.
+ */
+export function seasonFeed(testersOnly) {
+  return {
+    v: 1,
+    inSeason: { season: 'autumn', token: 'AUTUMN', since: '2026-03-05T22:32:17Z' },
+    halvingDays: [{ day: '2026-12-04', token: 'AUTUMN' }],
+    testersOnly: Object.fromEntries(EMBEDDED_SLUGS.map((s) => [s, s === 'race' && testersOnly])),
+  };
+}
 
 /** Every header the proxy owns; a browser's own copy of any of them is dropped. */
 const PROXY_HEADERS = [
@@ -102,12 +141,18 @@ const PROXY_HEADERS = [
   'x-acting-user-email-verified',
   'x-acting-user-can-host',
   'x-acting-user-steps',
+  'x-acting-user-can-test',
+  'x-game-testers-only',
 ];
 
-/** The identity headers for one kind of fake member. */
-export function identityHeaders(kind, secret) {
+/**
+ * The identity headers for one kind of fake member; X-Game-Testers-Only on BOTH answers, the
+ * member's and the guest's, as the website sends it (§4).
+ */
+export function identityHeaders(kind, secret, { testersOnly = false } = {}) {
   const m = FAKE_MEMBERS[kind];
-  if (!m) return { 'x-ra-proxy-secret': secret, 'x-acting-guest': 'true' };
+  const flag = { 'x-game-testers-only': String(testersOnly) };
+  if (!m) return { 'x-ra-proxy-secret': secret, 'x-acting-guest': 'true', ...flag };
   return {
     'x-ra-proxy-secret': secret,
     'x-acting-user-id': m.id,
@@ -115,7 +160,9 @@ export function identityHeaders(kind, secret) {
     'x-acting-user-roles': m.roles,
     'x-acting-user-email-verified': 'true',
     'x-acting-user-can-host': String(m.canHost),
+    'x-acting-user-can-test': String(m.canTest),
     'x-acting-user-steps': Buffer.from(JSON.stringify({})).toString('base64url'),
+    ...flag,
   };
 }
 
@@ -136,7 +183,7 @@ const FEED_PATH = '/api/games/race/account-changes';
 const FEED_PAGE = 500;
 const EVENT_TYPES = ['locked', 'unlocked', 'rights', 'deleted'];
 
-function page(base, current, events) {
+function page(base, current, events, testersOnly) {
   const links = Object.keys(FAKE_MEMBERS)
     .map((k) => {
       const m = FAKE_MEMBERS[k];
@@ -159,7 +206,15 @@ function page(base, current, events) {
         '</li>'
     )
     .join('\n')}</ul>
-<p>${events.length} event(s) so far.</p>`;
+<p>${events.length} event(s) so far.</p>
+<h2>The race's card on the website</h2>
+<p data-testers-only="${testersOnly}">${
+    testersOnly
+      ? '<strong>Coming soon</strong> — testers only. <a href="/_standin/testers-only/off">Make it public</a>'
+      : '<strong>Public</strong>. <a href="/_standin/testers-only/on">Set it to Coming soon (testers only)</a>'
+  }</p>
+<p>Both deliveries follow it: the sign-in's X-Game-Testers-Only and <a href="${SEASON_PATH}">the season feed</a>.
+The race reads the feed at most once a minute.</p>`;
 }
 
 /** Text for HTML, so a title or a room name from a request can never become markup. */
@@ -244,14 +299,31 @@ export function startStandin({
   token = null,
   host = '127.0.0.1',
   site = false,
+  testersOnly: initialTestersOnly = false,
 }) {
   const targetUrl = site ? null : new URL(target);
   const events = [];
+  // WEBSITE-CONTRACT-2: the race's card status — true is "Coming soon" (testers only).
+  let testersOnly = initialTestersOnly === true;
   const server = createServer((req, res) => {
     const url = new URL(req.url, 'http://standin.invalid');
     if (url.pathname === '/') {
       res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
-      return res.end(page(base, picked(req), events));
+      return res.end(page(base, picked(req), events, testersOnly));
+    }
+    // WEBSITE-CONTRACT-2: the season feed, exactly as the website serves it, in both modes.
+    if (url.pathname === SEASON_PATH && req.method === 'GET') {
+      res.writeHead(200, {
+        'content-type': 'application/json; charset=utf-8',
+        'cache-control': 'public, max-age=60',
+      });
+      return res.end(JSON.stringify(seasonFeed(testersOnly)));
+    }
+    const switchTo = /^\/_standin\/testers-only\/(on|off)$/.exec(url.pathname);
+    if (switchTo) {
+      testersOnly = switchTo[1] === 'on';
+      res.writeHead(303, { location: '/' });
+      return res.end();
     }
     // 7b: a placeholder for the website's chat page, in both modes (it carries nothing of the chat).
     if (url.pathname === '/embed/chat') {
@@ -327,7 +399,9 @@ export function startStandin({
         return res.end(JSON.stringify({ error: 'method_unknown' }));
       }
       const who = siteSession(req) ?? 'guest';
-      const { 'x-ra-proxy-secret': _secret, ...identity } = identityHeaders(who, '');
+      const { 'x-ra-proxy-secret': _secret, ...identity } = identityHeaders(who, '', {
+        testersOnly,
+      });
       res.writeHead(204, identity);
       return res.end();
     }
@@ -344,7 +418,7 @@ export function startStandin({
     const headers = { ...req.headers, host: targetUrl.host };
     for (const h of PROXY_HEADERS) delete headers[h];
     if (url.pathname === `${base}/auth/website`)
-      Object.assign(headers, identityHeaders(picked(req), secret));
+      Object.assign(headers, identityHeaders(picked(req), secret, { testersOnly }));
 
     const upstream = httpRequest(
       {
