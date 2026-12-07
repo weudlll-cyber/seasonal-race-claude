@@ -973,10 +973,15 @@ the rows below:
       ★ **The owner's decision of 2026-12-07 on deleting test runs:** in production only test runs
       may be deleted — a test registration together with every race the server marked as started
       from it. A real registration or a real race is never deleted by these actions. This is the
-      one exception to "races are kept forever" (decided 2026-10-04, SOAK-1); every statement of the
+      one exception to "races are kept forever" (decided 2026-10-08); every statement of the
       delete carries `WHERE test` or joins the test side table.
+      **Built on the branch (2026-12-07):** all four pieces, commits on the sheet. The back link
+      is drawn only where the corner is free — the sign-in and result screens; the setup screen,
+      the registration panel, the Dev Screen, both editors, the race screen and the join page (a
+      phone's title) have none and are listed for the owner, who decides. Open for the owner: those
+      screens, and the sheet's "Needs the owner".
 
-      **verify:** the owner's look through the stand-in (the back link on each screen, a test
+      **verify:** the owner's look through the stand-in (the back link where it is drawn, a test
       registration as host, as tester, absent for a plain member and a guest, the TEST badge in a
       race started from it, the testers-only notice, "/" unchanged), then the merge with his
       approval.
@@ -2752,7 +2757,8 @@ proposal arriving again in six months looking new.
         `better-sqlite3-session-store` is GPL-3.0-only; the "-only" pins the shipped image's combined
         work to version 3.)*
       - **A12 · retention** — decided 2026-10-12: left as is; stored races are kept for ever as
-        decided 2026-10-08, and backup archives are the operator's to prune (the VPS install, merged to `master` on 2026-11-11,
+        decided 2026-10-08 (one exception since 2026-12-07: a race of a test round in website mode, deleted
+        with its test round by an admin — WEBSITE-CONTRACT-2), and backup archives are the operator's to prune (the VPS install, merged to `master` on 2026-11-11,
         keeps 14 days). *(As it stood: player names are stored forever in `races.sqlite`, immutable rows
         with no delete route, and backup archives are never pruned.)*
       - **A9-01 · one 1,007 KB JavaScript chunk** — decided 2026-10-12: left as is; code splitting

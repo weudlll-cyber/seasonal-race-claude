@@ -25,7 +25,9 @@ is marked as such. Where this page and the code disagree, the code is right.
 - **Nothing goes to any third party** — no analytics, no external fonts or scripts. The server's one
   outbound call is the admin status box's release check: it asks GitHub's public API for the
   project's release tags, at most once a day, carrying nothing from the installation (see below).
-- ★ **Player names in stored races are kept forever, and there is no way in the app to remove them.**
+- ★ **Player names in stored races are kept forever, and there is no way in the app to remove them** —
+  except a race of a TEST ROUND in website mode: an admin may delete a test round and the races started from it
+  (the one exception, decided by the owner on 2026-12-07 (WEBSITE-CONTRACT-2)). A real race cannot be deleted.
 - ★ **Backups contain everything, including the password hashes, and nothing deletes old backups**
   (except on the VPS install, see below).
 
@@ -36,7 +38,7 @@ is marked as such. Where this page and the code disagree, the code is right.
 | user accounts | user name, team, role, a bcrypt password hash, a session counter | `users.json` in the data folder, owner-only file | until an admin deletes the account | admins, through the account management; whoever can read the data folder on the host |
 | sessions | the user id and the session counter only — **no IP address, no browser details** | `sessions.sqlite` in the data folder; a damaged one is renamed `sessions.sqlite.damaged-<time>` and kept until removed by hand | 30 days, removed when they expire (not in a renamed damaged file) | the host account |
 | session cookie | an opaque session id | the visitor's browser (`ra.sid`, or `__Host-ra.sid` over HTTPS — `__Secure-ra.sid`, scoped to the base path, when the game runs under one); not readable by page scripts | 30 days | that browser |
-| stored races | **player names** (the roster), finishing order and times, the team that ran the race (not the user name); in website mode, beside the race and not part of it, which racer was which website member (their website id, WEBSITE-EMBED-1 piece 6) — so a member deleted on the website is shown as "Deleted player" | `races.sqlite` in the data folder | **forever** — the database refuses changes to a stored race, and no route deletes one | every signed-in user of that team |
+| stored races | **player names** (the roster), finishing order and times, the team that ran the race (not the user name); in website mode, beside the race and not part of it, which racer was which website member (their website id, WEBSITE-EMBED-1 piece 6) — so a member deleted on the website is shown as "Deleted player" | `races.sqlite` in the data folder | **forever** — the database refuses changes to a stored race, and no route deletes one; the one exception is a race of a TEST ROUND in website mode, which an admin may delete with its test round (the owner's decision of 2026-12-07, WEBSITE-CONTRACT-2) | every signed-in user of that team |
 | race history in the browser | player names, results, seed | the browser's local storage (`racearena:raceHistory`) | until that browser's storage is cleared | that browser |
 | last signed-in user *(found in the client code for this page; not in the audit's table)* | the user name and role | the browser's local storage (`racearena:lastUser`), written by `client/src/contexts/AuthContext.jsx` | removed at sign-out and when the server says the session is gone | that browser |
 | player registrations *(added 2026-10-21, REGISTRATION-1)* | **the names players register with** through a registration's public link (or an integrated site, which also sends its own id for the player; in website mode a member's website display name and website id, WEBSITE-EMBED-1 — a member deleted on the website is removed from every open registration at once); the event name, the track, the deadline, the team and the user name of the director who opened it | `registrations.sqlite` in the data folder | **until the director deletes the registration** — closing it does not delete the names; deleting it deletes every name in it | the director's team, signed in. A player sees only their own name and number, and nobody else's, without signing in |
@@ -91,7 +93,9 @@ address to GitHub).
 
 ★ **Retention was decided on 2026-10-12: left as is** — the row *AUDIT-1 A12 · retention*, covering
 player names in stored races and backup archives, is in [BACKLOG.md](BACKLOG.md) PART TWO. Stored races are kept forever **by design**:
-it was decided on 2026-10-08 that the race store keeps every race. If an event needs names removed
+it was decided on 2026-10-08 that the race store keeps every race. The one exception (the owner's
+decision of 2026-12-07, WEBSITE-CONTRACT-2): in website mode an admin may delete a test round and the
+races the server marked as started from it — never a real race. If an event needs names removed
 later, the honest options today are not entering real names, or not using the stored-race history for
 that event.
 
