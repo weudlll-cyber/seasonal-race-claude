@@ -8,6 +8,11 @@ report here could be orphaned, or an index link could dangle, with nothing notic
 `node scripts/check-index.mjs --dir=reports/night --index=reports/night/INDEX.md` now checks both
 directions.
 
+- [MORNING-WEBSITE-CONTRACT-2.md](MORNING-WEBSITE-CONTRACT-2.md) — the morning sheet for
+  WEBSITE-CONTRACT-2 (2026-12-07): the website contract's missing pieces built by the race itself —
+  the way back, the chat frame's sandbox, test rounds and their deletion, the health address, the
+  §12 checklist, the forks and the owner's questions.
+
 - [MORNING-GOING-ONLINE-PREP-1.md](MORNING-GOING-ONLINE-PREP-1.md) — the morning sheet for
   GOING-ONLINE-PREP-1 (2026-11-13): the owner's decisions D1-D6 for the first online install (website
   mode); the security contact, the legal pages in website mode, the backup copies to OneDrive, and the

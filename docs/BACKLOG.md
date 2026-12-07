@@ -962,17 +962,24 @@ the rows below:
       **verify:** on the VPS, `sshd -T | grep -E 'passwordauthentication|permitrootlogin'` prints
       `passwordauthentication no` and `permitrootlogin no`.
 
-- [ ] ★ **KIT-FIT-1: the owner's decision on moving the race to the kit, after this report
-      (opened 2026-12-07).** The owner's decision of 2026-12-06 was to move the race onto the shared
-      seasonal-kit only if the effort is reasonable and the race picture keeps enough room.
-      [reports/release/KIT-FIT-1.md](../reports/release/KIT-FIT-1.md) measured the real race inside
-      the kit's dock (branch `spike/kit-fit`, never merged). It gives the effort of three options:
-      the full kit 24–35 h, a partial kit 15–20 h, or the race as it is plus the missing website
-      pieces 9–12 h (3.5–4.5 h without test rounds). It recommends the last. Whichever is chosen, the
-      one REQUIRED website piece still missing is the back link (the website's GAME-INTEGRATION.md
-      §8). No code is changed until he decides.
+- [ ] ★ **WEBSITE-CONTRACT-2: the website contract's missing pieces, built by the race itself
+      (opened 2026-12-07; branch `feat/website-contract-2`, unmerged, the owner looks first).**
+      The owner's decision of 2026-12-07 (KIT-FIT-1, PART TWO): the race does NOT move onto the
+      seasonal-kit; it builds the missing pieces of the website's `docs/GAME-INTEGRATION.md` itself —
+      the way back (§8), the chat frame's sandbox (§5), test rounds (§4, the kit's HANDBOOK K139
+      semantics in the race's own code, no dependency on the kit) and its health address (§6). The
+      §12 checklist is gone through item by item on the morning sheet,
+      [reports/night/MORNING-WEBSITE-CONTRACT-2.md](../reports/night/MORNING-WEBSITE-CONTRACT-2.md).
+      ★ **The owner's decision of 2026-12-07 on deleting test runs:** in production only test runs
+      may be deleted — a test registration together with every race the server marked as started
+      from it. A real registration or a real race is never deleted by these actions. This is the
+      one exception to "races are kept forever" (decided 2026-10-04, SOAK-1); every statement of the
+      delete carries `WHERE test` or joins the test side table.
 
-      **verify:** none by command. The row closes with the owner's recorded answer.
+      **verify:** the owner's look through the stand-in (the back link on each screen, a test
+      registration as host, as tester, absent for a plain member and a guest, the TEST badge in a
+      race started from it, the testers-only notice, "/" unchanged), then the merge with his
+      approval.
 
 ★★ **THE OWNER'S FACTS OF 2026-10-01, recorded here because they set this section's scope.** The
 software is to be downloadable for many server operators, and every operator must be able to host
@@ -2006,6 +2013,17 @@ rule outlives the item.
 
 **Why keep it at all:** a struck claim with its cause is the only thing that stops the same
 proposal arriving again in six months looking new.
+
+- [x] **KIT-FIT-1: the owner's decision on moving the race to the kit — CLOSED 2026-12-07.**
+      Opened the same day after
+      [reports/release/KIT-FIT-1.md](../reports/release/KIT-FIT-1.md) measured the real race inside
+      the seasonal-kit's dock (the chat strip took 38–48% of the picture on the common desktops) and
+      gave three options: the full kit 24–35 h, a partial kit 15–20 h, or the race as it is plus the
+      missing website pieces 9–12 h. **What closed it:** the owner's decision of 2026-12-07 — the race
+      does NOT move onto seasonal-kit; it builds the website contract's missing pieces itself: the
+      way back (§8), the chat frame's sandbox (§5), test rounds (§4) and its health address (§6).
+      That work is the row WEBSITE-CONTRACT-2 in PART ONE. The spike branch `spike/kit-fit` (never
+      merged) and its screenshots were deleted the same day, as decided.
 
 - [x] **SECURITY.md contact e-mail — CLOSED 2026-11-13** (branch `feat/going-online-prep`,
       GOING-ONLINE-PREP-1 piece 1). Opened 2026-10-12 by AUDIT-1: SECURITY.md named no e-mail
