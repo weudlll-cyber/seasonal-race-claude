@@ -19,6 +19,25 @@
 // (the owner's decision of 2026-11-11, OWNER-3). Standalone ignores the field and has no
 // /deleted-racers: it answers 404 there, as a route that does not exist.
 //
+// ── WEBSITE-CONTRACT-2 piece 3: A RACE STARTED FROM A TEST ROUND IS MARKED, BESIDE THE RACE ─────
+// In website mode a POST may carry `testRoundId` beside the race: the id of the TEST registration
+// its players came from (the client sends it only for a test round). The server believes nothing
+// of it but the id: the mark is written (raceStore `markTestRoundRace`, a side table keyed by the race
+// id) only when that id names a registration of THIS team that IS a test round; anything else is
+// ignored, never a reason to refuse the race. Taken off the body like `websiteRacers`, so the stored
+// race and its content id are what they would be without it. Standalone ignores the field.
+// ★ ONLY A RACE THIS VERY REQUEST INSERTED IS MARKED. A mark makes a race deletable (the owner's
+// decision of 2026-12-07), so a resend — of the same client race, or of a real race's content under
+// a new client id, which the content address folds onto the stored row — never marks anything: a
+// real race cannot be turned into a test-round race after the fact.
+// ★ A TEST ROUND THAT IS GONE REFUSES THE RACE (the follow-up of 2026-12-07). A race whose upload
+// failed stays pending on the device and is sent again later; if its test round was deleted in
+// between, its `testRoundId` names nothing, and storing it would file a test race as a REAL race,
+// which no delete may ever remove. So a NEW race (not a resend of a stored one, which is answered as
+// stored) whose `testRoundId` names no registration of this team is refused with 400
+// TEST_ROUND_GONE: the client marks it failed and drops it from its pending queue, as any race the
+// server will never take. An id naming a real registration is still ignored, as before.
+//
 // ── RETRYABILITY IS CARRIED BY THE STATUS CODE, AND ONLY BY IT ─────────────────────────────────
 // The client has to tell two failures apart: one worth sending again (the server is down, the
 // database is locked) and one that never will be (this race is malformed, so the same bytes will
@@ -64,6 +83,7 @@ import { verifyOffMainThread, BUSY } from '../races/verifyOffMainThread.js';
 import { siteMode } from '../website/websiteConfig.js';
 import { getDefaultIdentityStore } from '../website/identityStore.js';
 import { acceptedWebsiteRacers, deletedRacersByRace } from '../website/websiteRacers.js';
+import { getDefaultRegistrationStore } from './registrations.js';
 
 /** How many races one /deleted-racers question may name — a history page and the local list. */
 const MAX_DELETED_RACERS_QUERY = 200;
@@ -103,11 +123,35 @@ function getDefaultStore() {
   defaultStore ??= createRaceStore();
   return defaultStore;
 }
+/** The same one store, for the test-round deletes (routes/testRounds.js, WEBSITE-CONTRACT-2). */
+export const getDefaultRaceStore = getDefaultStore;
 
-export function createRacesRouter({ store, tracks, pointsRule, identities } = {}) {
+export function createRacesRouter({ store, tracks, pointsRule, identities, registrations } = {}) {
   const router = express.Router();
   const resolveStore = () => store ?? getDefaultStore();
   const resolveIdentities = () => identities ?? getDefaultIdentityStore();
+  const resolveRegistrations = () => registrations ?? getDefaultRegistrationStore();
+
+  // WEBSITE-CONTRACT-2 piece 3: mark the race as a test-round race when `testRoundId` names a TEST
+  // registration of this team (see the header). Never throws into the race's answer.
+  function recordTestRound(body, raceId, team) {
+    if (siteMode() !== 'website' || typeof body.testRoundId !== 'string') return;
+    try {
+      if (resolveRegistrations().get(body.testRoundId, team)?.testRound === true) {
+        resolveStore().markTestRoundRace(raceId, body.testRoundId);
+      }
+    } catch (err) {
+      console.error('[races] the test mark of a stored race could not be recorded:', err.message);
+    }
+  }
+
+  // True when a website-mode upload names a test round (`testRoundId`) that is no registration of
+  // this team any more (see the header). A store that cannot be read throws, and the route answers
+  // 500: the race is kept and sent again, never stored unmarked on a guess.
+  function testRoundIsGone(body, team) {
+    if (siteMode() !== 'website' || typeof body.testRoundId !== 'string') return false;
+    return resolveRegistrations().get(body.testRoundId, team) == null;
+  }
 
   // WEBSITE-EMBED-1 piece 6: the website racers beside an upload, in website mode only. Never
   // throws into the race's answer — the race is stored; a mapping that fails is logged.
@@ -163,11 +207,24 @@ export function createRacesRouter({ store, tracks, pointsRule, identities } = {}
         });
       }
 
+      if (testRoundIsGone(body, team)) {
+        console.warn(
+          `[races] refused a race from ${req.authUser?.username}: its test round no longer exists`
+        );
+        return res.status(400).json({
+          error:
+            'This race was run in a test round that has since been deleted, so it is not stored.',
+          code: 'TEST_ROUND_GONE',
+        });
+      }
+
       // WEBSITE-EMBED-1 piece 6: the website racers are taken OFF the race before it is stored, so
       // the store never sees them and the race is the race it would be without them.
-      const { websiteRacers: _beside, ...race } = body;
+      // WEBSITE-CONTRACT-2: `testRoundId` likewise travels beside the race, never in it.
+      const { websiteRacers: _beside, testRoundId: _testBeside, ...race } = body;
       const result = resolveStore().storeRace({ ...race, team });
       recordWebsiteRacers(body, result.id, body.names.length);
+      if (result.stored.race) recordTestRound(body, result.id, team);
       // The key travels back on the store, so the client can show it beside the race the moment it
       // lands rather than fetching the list again to learn its own race's name.
       return res.status(201).json({

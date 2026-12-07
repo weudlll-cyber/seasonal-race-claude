@@ -123,6 +123,7 @@ import { recordViewerFrame } from '../../modules/viewerProbe.js';
 // P4-RACESCREEN-SPLIT-1: the per-frame payload for the probe above is built in its own module.
 import { viewerFramePayload } from './viewerFrameProbe.js';
 import BrandLogoOverlay from './BrandLogoOverlay.jsx';
+import TestBadge from '../../components/TestRound/TestBadge.jsx';
 import CeremonyBrandCard from './CeremonyBrandCard.jsx';
 import { nextBeatStart } from '../../modules/camera/startCeremony.js';
 import WinnerCard, { WINNER_CARD_FADE_MS, winnerCardWindowMs } from './WinnerCard.jsx';
@@ -1828,6 +1829,9 @@ export default function RaceScreen() {
           onPointerEnter={isFullscreen ? cancelHudClose : undefined}
           onPointerLeave={isFullscreen ? onHudPointerLeave : undefined}
         >
+          {/* WEBSITE-CONTRACT-2 piece 3: a race started from a test registration says so, in the
+              column and never over the race picture; nothing at all for any other race. */}
+          <TestBadge show={typeof raceData?.testRoundId === 'string'} className="race-test-badge" />
           {/* The SAME control and the same one effect throughout; only its name follows what it is
               doing. While the race is running it cancels one, and saying "← Setup" was the reason
               the fullscreen leak went unnoticed — it read as navigation. Once every racer is home

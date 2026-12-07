@@ -42,6 +42,15 @@
 // with today's name form; a 'members' registration answers 403 MEMBERS_ONLY to a guest's name.
 // Capacity, the deadline and the duplicate-name rule are the store's, unchanged. In standalone mode
 // none of this runs: both routes are exactly what they were.
+//
+// ── WEBSITE-CONTRACT-2 piece 3: TESTERS-ONLY AND TEST ROUNDS (the website's §4) ────────────────
+// In website mode app.js puts `req.websiteAccess` on the request first (website/testRounds.js):
+//   · while the race is testers-only, anyone who may not enter (a plain member, a guest) is answered
+//     403 TESTERS_ONLY on both routes — the same refusal the page shows as "Coming soon";
+//   · a TEST registration's code answers exactly as an unknown code (404, the same text) to anyone
+//     who is not a tester, a host or an admin; for those three a member joins as before, with the
+//     store told the check was made (`allowTestRound`), since the store refuses a test round
+//     otherwise.
 // ============================================================
 
 import express from 'express';
@@ -51,6 +60,7 @@ import { joinLimiter } from '../auth/rateLimit.js';
 import { unknownFields, unknownFieldsMessage } from '../../utils/recordFields.js';
 import { siteMode } from '../website/websiteConfig.js';
 import { currentWebsiteMember } from '../website/websiteSession.js';
+import { TESTERS_ONLY_REFUSAL } from '../website/testRounds.js';
 
 /** The device cookie's name; its path makes it per registration. */
 export const JOIN_COOKIE = 'ra_join';
@@ -94,15 +104,39 @@ function youAre(own) {
   };
 }
 
+/** The answer to an unknown code — and, for anyone who may not see it, to a test round's (§4). */
+const NOT_VALID = { error: 'This registration link is not valid.' };
+
 export function createJoinRouter({ store, limiter = joinLimiter } = {}) {
   const router = express.Router();
   const resolveStore = () => store ?? getDefaultRegistrationStore();
   const secure = resolveCookieSecure(process.env.NODE_ENV === 'production');
 
+  /**
+   * WEBSITE-CONTRACT-2: answers the request itself (and returns true) when this caller may not
+   * have it — testers-only, or a test round they may not see. Standalone: never.
+   */
+  function refusedForTesting(req, res) {
+    if (siteMode() !== 'website') return false;
+    // Without the access check mounted (a test building this router alone), a test round stays
+    // hidden: fail closed.
+    const access = req.websiteAccess ?? { mayEnter: true, seesTestRounds: false };
+    if (!access.mayEnter) {
+      res.status(403).json(TESTERS_ONLY_REFUSAL);
+      return true;
+    }
+    if (!access.seesTestRounds && resolveStore().testRoundOf(req.params.code) === true) {
+      res.status(404).json(NOT_VALID);
+      return true;
+    }
+    return false;
+  }
+
   // GET /:code — the public view, plus this device's own entry when its cookie names one.
   router.get('/:code', (req, res) => {
+    if (refusedForTesting(req, res)) return;
     const info = resolveStore().publicInfo(req.params.code);
-    if (!info) return res.status(404).json({ error: 'This registration link is not valid.' });
+    if (!info) return res.status(404).json(NOT_VALID);
     if (siteMode() === 'website') {
       // Website mode: who is looking (a signed-in member, or nobody), and their own entry — the
       // account's, or this device's for a guest who typed a name on an 'anyone' registration.
@@ -127,9 +161,11 @@ export function createJoinRouter({ store, limiter = joinLimiter } = {}) {
       return res.status(400).json({ error: unknownFieldsMessage(unknown, 'A registration') });
     }
     const { code } = req.params;
+    if (refusedForTesting(req, res)) return;
     if (siteMode() === 'website') {
       const member = currentWebsiteMember(req);
-      if (member) return joinAsMember(res, code, member);
+      // Past refusedForTesting, a test round is only ever reached by a tester, a host or an admin.
+      if (member) return joinAsMember(res, code, member, req.websiteAccess?.seesTestRounds);
       // A guest's typed name is welcome only where the director said "Anyone with the link".
       if (resolveStore().websiteAccessOf(code) === 'members') {
         return res.status(403).json({
@@ -169,7 +205,7 @@ export function createJoinRouter({ store, limiter = joinLimiter } = {}) {
   });
 
   /** A signed-in website member joins as themselves: their display name, keyed by their id. */
-  function joinAsMember(res, code, member) {
+  function joinAsMember(res, code, member, allowTestRound = false) {
     const already = resolveStore().ownWebsiteEntry(code, member.websiteUserId);
     if (already) {
       return res.status(409).json({
@@ -183,6 +219,7 @@ export function createJoinRouter({ store, limiter = joinLimiter } = {}) {
         name: member.displayName,
         source: 'website',
         externalId: member.websiteUserId,
+        allowTestRound: allowTestRound === true,
       });
       return res
         .status(201)

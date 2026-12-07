@@ -442,9 +442,48 @@ website shows a guest; the race reads nothing from it and sends it nothing. It i
 screen, the start ceremony, the result screen or the full-screen QR stage — nothing an audience sees.
 The race's Content-Security-Policy gains `frame-src 'self'` in website mode only (`server/src/csp.js`;
 the race is on the website's origin, so that is exactly the chat); `frame-ancestors 'none'` stays, and
-standalone's policy is unchanged byte for byte.
+standalone's policy is unchanged byte for byte. The frame is sandboxed with exactly
+`allow-scripts allow-same-origin allow-forms allow-popups` and keeps `referrerPolicy="strict-origin"`
+(the website's `docs/GAME-INTEGRATION.md` §5, WEBSITE-CONTRACT-2 piece 2); the race uses no
+`postMessage` with it — one added later must check the origin, the source and `data.source`, and never
+post to `"*"`.
 The stored name, the coat, the colours and a replay are unchanged; the race screen of a repeat
 still draws the stored names (the sheet says why). Details: API.md, *Races*.
+
+**The way back to the website** (WEBSITE-CONTRACT-2 piece 1, the website's §8;
+`client/src/components/WebsiteBackLink/`). In website mode a small **← Seasonal Entertainment** link
+at the top left leads to the website's `/games` (root-relative, same tab, a plain link, a 44 px
+target). Where it is drawn (`backLinkRoom.js`, the owner's decision D7 of 2026-12-07): on the
+sign-in and result screens, whose top left was measured free, fixed in that corner; on the race
+screen and the start ceremony (both `/race`) not at all — an audience sees them; on every other
+screen in a thin strip at the very top, in the page's flow, so the screen moves down by the strip's
+height and nothing is covered. Standalone never shows it, nor the strip.
+
+**Test rounds** (WEBSITE-CONTRACT-2 piece 3, the owner's decisions of 2026-12-07; the website's §4,
+the kit's K139 semantics in the race's own code; `server/src/website/testRounds.js`). The sign-in
+reads two more headers on both answers, member and guest: `X-Acting-User-Can-Test` (a tester of this
+game, and every admin; hosting is not testing) and `X-Game-Testers-Only` (the race's card on the
+website says "Coming soon"), each only as exactly `true`, kept in the session with the sign-in time.
+The race also reads the website's season feed, `GET <site>/api/public/season` at
+`RA_WEBSITE_FEED_URL`'s origin, at most once a minute; a failed read keeps the last value, and with
+none the flag is false. **The newer of the two wins.** While testers-only, everyone but a tester, a
+host and an admin sees **Coming soon** in place of the sign-in and join pages, and the join routes
+refuse them (`403 TESTERS_ONLY`); the open-rounds list stays public. A director may open a
+registration as a **Test round** (off by default, never changed afterwards): only testers, hosts and
+admins see it or join it — for anyone else its join link answers as an unknown link, and the
+open-rounds list never shows it. Its screens carry a **TEST** badge, and a race started from it is
+marked in the server's side table `race_test_rounds` (never in the stored race) and counts in no
+evaluation. **In production only test runs may be deleted** (the owner's decision of 2026-12-07): an
+admin may delete one test round, or every test round of the team, each with the races started from
+it; a real registration or a real race is never touched. The browser's own copy of such a race stays
+in its race history. A director's own "Delete registration" follows the same rule (the owner's
+decision of 2026-12-07, evening, which replaces D8 — "a real registration only while no race was
+started from it"): in website mode only a registration created as a test round can be deleted; a real
+one is refused with 409 `REAL_KEPT`, raced or not, and the panel does not offer the button.
+Standalone deletes as it always did. Details: [API.md](API.md), *Test rounds*.
+
+**The health address** (WEBSITE-CONTRACT-2 piece 4, the website's §6): `GET <base>/api/health` —
+`/games/race/api/health` — public, no cookie; the website's `game_health_path`.
 
 **Closed in website mode** (`server/src/website/closedInWebsiteMode.js`): local sign-in
 (`POST /api/auth/login`), first-admin setup (`GET /api/auth/setup-needed`, `POST /api/auth/setup`),
@@ -456,5 +495,8 @@ the parts marked `standaloneOnly` in `client/src/screens/DevScreen/devScreenChap
 
 **For tests and a look, never for an install:** `scripts/website-standin.mjs`, a local stand-in for
 the website's proxy on 127.0.0.1. It forwards the full path, sets the headers and the secret for a
-fake member picked on its page (member, host, admin, guest) on `<base>/auth/website` only, and strips
-such headers from everything else.
+fake member picked on its page (member, host, admin, guest, and since WEBSITE-CONTRACT-2 a
+"Preview Tester" who may test) on `<base>/auth/website` only, and strips such headers from everything
+else. Its page has a **testers-only switch** that changes both deliveries at once — the sign-in's
+`X-Game-Testers-Only` and `testersOnly.race` in its `GET /api/public/season`, which answers in the
+website's exact shape.

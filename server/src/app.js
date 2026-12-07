@@ -39,6 +39,8 @@ import { getDefaultIdentityStore } from './website/identityStore.js';
 import { createWebsiteSignIn } from './website/websiteSignIn.js';
 import { closedInWebsiteMode } from './website/closedInWebsiteMode.js';
 import { createOpenRoundsRouter } from './website/openRounds.js';
+import { createWebsiteAccess, getDefaultSeasonWatcher } from './website/testRounds.js';
+import { createTestRoundsRouter } from './routes/testRounds.js';
 
 // Created once at module scope so all createApp instances share one store and timer.
 const sessionMiddleware = createSessionMiddleware();
@@ -155,6 +157,23 @@ function createRaceApp(basePath) {
   app.use('/api/races', racesRouter);
   // REGISTRATION-1: the director's registrations — signed in, operator+, team-scoped like races.
   app.use('/api/registrations', registrationsRouter);
+  // WEBSITE-CONTRACT-2 piece 3 (the website's §4), website mode only: who is asking and whether the
+  // race is testers-only, from the session and the season feed (website/testRounds.js) — read by the
+  // join routes (they refuse "Coming soon" and hide test rounds) and answered to the page itself at
+  // GET /api/website/access, PUBLIC by PUBLIC_PATHS, so the sign-in and join pages show the notice.
+  // An admin deletes test rounds at /api/admin/test-rounds (admin-only by ROUTE_POLICY).
+  if (siteMode() === 'website') {
+    const websiteAccess = createWebsiteAccess({
+      watcher: getDefaultSeasonWatcher(websiteConfig()),
+    });
+    app.use('/api/join', websiteAccess);
+    app.get('/api/website/access', websiteAccess, (req, res) => {
+      const { mayEnter, testersOnly, seesTestRounds } = req.websiteAccess;
+      res.set('Cache-Control', 'no-store');
+      res.json({ mayEnter, testersOnly, seesTestRounds });
+    });
+    app.use('/api/admin/test-rounds', createTestRoundsRouter());
+  }
   // REGISTRATION-1: the join link — PUBLIC by an anchored pattern on PUBLIC_PATHS (guards.js).
   app.use('/api/join', joinRouter);
   // WEBSITE-EXTRAS-1 piece 7a: the open registrations marked for the website, in its open-rounds

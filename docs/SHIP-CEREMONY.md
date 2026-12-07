@@ -52,10 +52,10 @@ is inside them is arithmetic and nothing else. Regenerate with
 
 | count | value |
 | ---------------------------------------------------------------------------------------------- | ----- |
-| files in the RACE HULL — `node scripts/engine-reach.mjs` | 232 |
+| files in the RACE HULL — `node scripts/engine-reach.mjs` | 234 |
 | tracked non-test files under `client/src/modules/` outside `camera/` — what the old folder rule fired on | 91 |
 | of those, files that CANNOT reach the engine | 34 |
-| hull files the folder rule never covered — listed in [SIM.md](SIM.md), not here | 175 |
+| hull files the folder rule never covered — listed in [SIM.md](SIM.md), not here | 177 |
 
 <!-- END GENERATED: engine-reach counts -->
 

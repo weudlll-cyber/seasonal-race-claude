@@ -19,6 +19,7 @@ import LoginScreen from './screens/Auth/LoginScreen.jsx';
 import SetupAdminScreen from './screens/Auth/SetupAdminScreen.jsx';
 import LegalPage from './screens/Legal/LegalPage.jsx';
 import JoinPage from './screens/Join/JoinPage.jsx';
+import TestersOnlyGate from './components/TestRound/TestersOnlyGate.jsx';
 import ProtectedRoute from './components/ProtectedRoute.jsx';
 import { TransitionProvider } from './contexts/TransitionContext.jsx';
 import { AuthProvider } from './contexts/AuthContext.jsx';
@@ -31,6 +32,7 @@ import ServerStatusBanner from './components/ServerStatusBanner.jsx';
 import { BASE_PATH, SITE_MODE } from './modules/runtimeMarker.js';
 import ServerRecoveryProbe from './components/ServerRecoveryProbe.jsx';
 import PendingRaceSync from './components/PendingRaceSync.jsx';
+import WebsiteBackLink from './components/WebsiteBackLink/WebsiteBackLink.jsx';
 import { useTestAidsState } from './modules/testAids.js';
 
 const DEFAULT_TITLE = 'RaceArena';
@@ -85,6 +87,11 @@ function App() {
         <BrandingSyncOnAuth />
         <RacerSyncOnAuth />
         <TestAidsSyncOnAuth />
+        {/* WEBSITE-CONTRACT-2 piece 1 and D7: the way back to the website, website mode only —
+            in the free corner of sign-in and results, in a thin strip above every other screen
+            (mounted HERE, before the routes, so the screen moves down), nothing on the race screen
+            and ceremony (components/WebsiteBackLink). Standalone: nothing. */}
+        <WebsiteBackLink />
         <TransitionProvider>
           <Routes>
             <Route path="/" element={<Navigate to="/setup" replace />} />
@@ -156,7 +163,16 @@ function App() {
                 </ProtectedRoute>
               }
             />
-            <Route path="/login" element={<LoginScreen />} />
+            {/* WEBSITE-CONTRACT-2 piece 3: while the website's card says "Coming soon", a visitor who
+                is not a tester, host or admin sees that here instead (website mode only). */}
+            <Route
+              path="/login"
+              element={
+                <TestersOnlyGate>
+                  <LoginScreen />
+                </TestersOnlyGate>
+              }
+            />
             {/* WEBSITE-EMBED-1 piece 3a: in website mode the website owns the accounts; there is no
                 first admin to set up, so the page sends the visitor to the sign-in button. */}
             <Route
@@ -173,7 +189,14 @@ function App() {
             <Route path="/privacy" element={<LegalPage kind="privacyPolicy" />} />
             {/* REGISTRATION-1: PUBLIC — no ProtectedRoute. A player registers through the join
                 link on a phone, without an account (screens/Join/JoinPage.jsx). */}
-            <Route path="/join/:code" element={<JoinPage />} />
+            <Route
+              path="/join/:code"
+              element={
+                <TestersOnlyGate>
+                  <JoinPage />
+                </TestersOnlyGate>
+              }
+            />
           </Routes>
         </TransitionProvider>
       </AuthProvider>

@@ -25,7 +25,8 @@
 //    sharing that handle would vanish between test files while the production path wrote to disk —
 //    the store would be exercised in a mode it never ships in.
 // 4. BACKUP AND SIZE DIVERGE. A session row is bytes that expire in thirty days; a race is kept
-//    forever and is the thing worth copying somewhere safe. One file cannot have two retention
+//    forever (one exception: a test-round race, deleted with its test round — see below) and is the
+//    thing worth copying somewhere safe. One file cannot have two retention
 //    policies.
 //
 // So: `DATA_ROOT/races.sqlite`, its own handle, `RA_RACES_DB` to redirect it — the same shape
@@ -53,6 +54,21 @@
 // requirement is about overwriting, and whether the owner may one day forget a race is his to
 // decide, not mine to prejudge with a trigger he would have to find and remove. The orphan case —
 // deleting a roster an old race still points at — is already refused by `PRAGMA foreign_keys = ON`.
+// ★ He decided it on 2026-12-07 (WEBSITE-CONTRACT-2): races are kept forever, with ONE exception —
+// a TEST-ROUND race (below) may be deleted, and nothing else. This module's only DELETE of a race is
+// `deleteTestRoundRaces`, whose every statement requires the race's row in `race_test_rounds`.
+//
+// ── WEBSITE-CONTRACT-2 piece 3: WHICH RACES WERE STARTED FROM A TEST ROUND, BESIDE THE RACE ─────
+// The website's test rounds (its GAME-INTEGRATION.md §4; the kit's K139 semantics, in the race's own
+// code): a race started from a test registration is marked by a row in `race_test_rounds`, keyed by
+// the race's id, with the registration's id — the race_website_racers pattern above, NEVER a field
+// of the race, so the stored race and its content id are what they would be without it. Written
+// only in website mode by POST /api/races, after the server checked the registration is this
+// team's and a test round (routes/races.js). Rows are immutable like the race's. A marked race
+// counts in no evaluation (`raceResultsInPeriod` leaves it out). No foreign key to races: the
+// delete removes the race and then its mark, and the mark is what the race's DELETE requires.
+// What a delete leaves: the shared roster and racer-type rows (content-addressed, possibly shared
+// with real races), which no race points at once their test-round races are gone.
 //
 // ── WEBSITE-EMBED-1 piece 6: WHICH RACER WAS WHICH WEBSITE MEMBER, BESIDE THE RACE ─────────────
 // The owner's decision of 2026-11-11 (OWNER-3): a deleted website member is shown as "Deleted
@@ -225,6 +241,21 @@ BEGIN
 END;
 `;
 
+// WEBSITE-CONTRACT-2 piece 3 (see the header): created if missing, like the table above.
+const TEST_ROUNDS_SCHEMA = `
+CREATE TABLE IF NOT EXISTS race_test_rounds (
+  race_id          TEXT PRIMARY KEY,
+  registration_id  TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS race_test_rounds_by_registration ON race_test_rounds(registration_id);
+
+CREATE TRIGGER IF NOT EXISTS race_test_rounds_is_immutable BEFORE UPDATE ON race_test_rounds
+BEGIN
+  SELECT RAISE(ABORT, 'race_test_rounds rows are immutable (WEBSITE-CONTRACT-2 piece 3)');
+END;
+`;
+
 // The immutability the owner asked for, enforced by the database rather than by the caller.
 // One pair per table; the message is what a future reader sees when they try.
 const IMMUTABILITY_TRIGGERS = ['races', 'rosters', 'racer_types']
@@ -295,6 +326,7 @@ export function createRaceStore(filePath = DEFAULT_RACES_PATH, { wal = resolveRa
   db.exec(SCHEMA);
   db.exec(IMMUTABILITY_TRIGGERS);
   db.exec(WEBSITE_RACERS_SCHEMA);
+  db.exec(TEST_ROUNDS_SCHEMA);
 
   // ── Content-addressed insert, shared by both value tables ───────────────────
   //
@@ -691,7 +723,9 @@ export function createRaceStore(filePath = DEFAULT_RACES_PATH, { wal = resolveRa
     if (!isWellFormedTeam(team)) return;
     const rows = db
       .prepare(
-        'SELECT race_source, results FROM races WHERE team_normalized = ? AND finished_at >= ? AND finished_at < ? ORDER BY finished_at ASC, id ASC'
+        // WEBSITE-CONTRACT-2: a test-round race counts in no evaluation (the kit's K139 "counts nowhere").
+        'SELECT race_source, results FROM races WHERE team_normalized = ? AND finished_at >= ? AND finished_at < ? ' +
+          'AND id NOT IN (SELECT race_id FROM race_test_rounds) ORDER BY finished_at ASC, id ASC'
       )
       .iterate(normalizeTeam(team), from, to);
     for (const row of rows) {
@@ -763,6 +797,82 @@ export function createRaceStore(filePath = DEFAULT_RACES_PATH, { wal = resolveRa
       .all(normalizeTeam(team), ...clientRaceIds);
   }
 
+  /**
+   * WEBSITE-CONTRACT-2 piece 3: mark a stored race as started from a test registration. INSERT OR
+   * IGNORE, so a resend changes nothing; the race row is not read or touched. The caller has checked
+   * the registration is a test round of the race's team (routes/races.js).
+   */
+  function markTestRoundRace(raceId, registrationId) {
+    db.prepare(
+      'INSERT OR IGNORE INTO race_test_rounds (race_id, registration_id) VALUES (?, ?)'
+    ).run(String(raceId), String(registrationId));
+  }
+
+  /**
+   * The ids of this team's TEST-ROUND races — those started from one registration, or all of them.
+   *
+   * @param {string} team
+   * @param {{ registrationId?: string }} [which]
+   * @returns {string[]}
+   */
+  function testRoundRaceIds(team, { registrationId } = {}) {
+    if (!isWellFormedTeam(team)) return [];
+    const one = registrationId !== undefined;
+    return db
+      .prepare(
+        'SELECT t.race_id AS id FROM race_test_rounds t JOIN races r ON r.id = t.race_id ' +
+          `WHERE r.team_normalized = ?${one ? ' AND t.registration_id = ?' : ''}`
+      )
+      .all(...(one ? [normalizeTeam(team), String(registrationId)] : [normalizeTeam(team)]))
+      .map((row) => row.id);
+  }
+
+  /**
+   * ★ THE ONLY DELETE OF A RACE (the owner's decision of 2026-12-07: only test runs may be deleted).
+   * Deletes each named race of this team that is MARKED TEST, its website-racer rows and its mark.
+   * A race that is not marked — a real race, another team's, or an id that names nothing — is
+   * REFUSED: every statement requires the race's row in `race_test_rounds` and the team, so a forged
+   * id reaches nothing. One transaction.
+   *
+   * @param {string} team
+   * @param {string[]} raceIds
+   * @returns {{ deleted: string[], refused: string[] }}
+   */
+  const deleteTestRoundRaces = db.transaction((team, raceIds) => {
+    const deleted = [];
+    const refused = [];
+    if (!isWellFormedTeam(team)) return { deleted, refused: [...raceIds] };
+    const teamKey = normalizeTeam(team);
+    const isTest = db.prepare(
+      'SELECT 1 FROM race_test_rounds t JOIN races r ON r.id = t.race_id ' +
+        'WHERE t.race_id = ? AND r.team_normalized = ?'
+    );
+    const dropRacers = db.prepare(
+      'DELETE FROM race_website_racers WHERE race_id = ? ' +
+        'AND race_id IN (SELECT race_id FROM race_test_rounds)'
+    );
+    const dropRace = db.prepare(
+      'DELETE FROM races WHERE id = ? AND team_normalized = ? ' +
+        'AND id IN (SELECT race_id FROM race_test_rounds)'
+    );
+    const dropMark = db.prepare('DELETE FROM race_test_rounds WHERE race_id = ?');
+    for (const raw of raceIds) {
+      const id = String(raw);
+      if (!isTest.get(id, teamKey)) {
+        refused.push(id);
+        continue;
+      }
+      dropRacers.run(id);
+      if (dropRace.run(id, teamKey).changes === 1) {
+        dropMark.run(id);
+        deleted.push(id);
+      } else {
+        refused.push(id);
+      }
+    }
+    return { deleted, refused };
+  });
+
   function counts() {
     return {
       races: db.prepare('SELECT COUNT(*) AS n FROM races').get().n,
@@ -782,6 +892,9 @@ export function createRaceStore(filePath = DEFAULT_RACES_PATH, { wal = resolveRa
     getRacerTypes,
     recordWebsiteRacers,
     websiteRacersOf,
+    markTestRoundRace,
+    testRoundRaceIds,
+    deleteTestRoundRaces,
     counts,
     close: () => db.close(),
     /** @internal for tests that need to prove the database itself refuses an update. */

@@ -58,6 +58,7 @@ import { useActiveBrandProfile } from '../../modules/branding/useActiveBrandProf
 import { brandLogoMaxHeightPx } from '../RaceScreen/brandLogoSize.js';
 import { loadCameraConfig } from '../../modules/cameraConfig.js';
 import './ResultScreen.css';
+import TestBadge from '../../components/TestRound/TestBadge.jsx';
 // MIRRORS-BY-REFERENCE (LESSONS L207): fallbacks in this file READ the default instead of copying it.
 import { normalizeRaceActionStage } from '../../modules/raceActionStage.js';
 import { DEFAULT_CAMERA_CONFIG } from '../../modules/storage/defaults.js';
@@ -358,7 +359,11 @@ function ResultScreen() {
         }`}
         ref={containerRef}
       >
-        <h1 className="results-title">🏁 Race Results</h1>
+        <h1 className="results-title">
+          🏁 Race Results{' '}
+          {/* WEBSITE-CONTRACT-2 piece 3: the result of a race started from a test registration. */}
+          <TestBadge show={typeof race?.testRoundId === 'string'} />
+        </h1>
 
         {/* Brand identity block (event name + subtitle + track·time) or bare track·time */}
         {activeBrand ? (

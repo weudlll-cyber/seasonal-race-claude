@@ -962,17 +962,57 @@ the rows below:
       **verify:** on the VPS, `sshd -T | grep -E 'passwordauthentication|permitrootlogin'` prints
       `passwordauthentication no` and `permitrootlogin no`.
 
-- [ ] ★ **KIT-FIT-1: the owner's decision on moving the race to the kit, after this report
-      (opened 2026-12-07).** The owner's decision of 2026-12-06 was to move the race onto the shared
-      seasonal-kit only if the effort is reasonable and the race picture keeps enough room.
-      [reports/release/KIT-FIT-1.md](../reports/release/KIT-FIT-1.md) measured the real race inside
-      the kit's dock (branch `spike/kit-fit`, never merged). It gives the effort of three options:
-      the full kit 24–35 h, a partial kit 15–20 h, or the race as it is plus the missing website
-      pieces 9–12 h (3.5–4.5 h without test rounds). It recommends the last. Whichever is chosen, the
-      one REQUIRED website piece still missing is the back link (the website's GAME-INTEGRATION.md
-      §8). No code is changed until he decides.
+- [ ] ★ **WEBSITE-CONTRACT-2: the website contract's missing pieces, built by the race itself
+      (opened 2026-12-07; branch `feat/website-contract-2`, unmerged, the owner looks first).**
+      The owner's decision of 2026-12-07 (KIT-FIT-1, PART TWO): the race does NOT move onto the
+      seasonal-kit; it builds the missing pieces of the website's `docs/GAME-INTEGRATION.md` itself —
+      the way back (§8), the chat frame's sandbox (§5), test rounds (§4, the kit's HANDBOOK K139
+      semantics in the race's own code, no dependency on the kit) and its health address (§6). The
+      §12 checklist is gone through item by item on the morning sheet,
+      [reports/night/MORNING-WEBSITE-CONTRACT-2.md](../reports/night/MORNING-WEBSITE-CONTRACT-2.md).
+      ★ **The owner's decision of 2026-12-07 on deleting test runs:** in production only test runs
+      may be deleted — a test registration together with every race the server marked as started
+      from it. A real registration or a real race is never deleted by these actions. This is the
+      one exception to "races are kept forever" (decided 2026-10-08); every statement of the
+      delete carries `WHERE test` or joins the test side table.
+      **Built on the branch (2026-12-07):** all four pieces, commits on the sheet.
+      ★ **The owner's decisions of 2026-12-07 on the sheet's two open questions:**
+      **D7** — in website mode, every screen whose top-left corner is not free gets a thin strip at
+      the very top holding the "← Seasonal Entertainment" link (same link, same target `/games`,
+      same tab, a 44 px target, the race's own styling). Exceptions: the race screen and the start
+      ceremony get no link and no strip (an audience sees them). The sign-in and result screens
+      keep the link in their corner. Standalone: no strip, nothing changes.
+      **D8** (superseded the same evening by D9, below) — a director may delete a real (non-test)
+      registration only while no race has been started from it. Once a race was started from it (the raced marker, or a race linked to it),
+      the delete is refused server-side and the button is not offered. Test rounds keep their own
+      delete as built.
+      **D7 built (2026-12-07):** the strip on setup (all tabs), the registration panel, the join
+      page, the Dev Screen, both editors and every other website-mode screen but sign-in, results
+      and `/race`; in the page's flow, 49 px high, measured at four windows down to 360 px.
+      **D9 (the owner's decision of 2026-12-07, evening; replaces D8):** in website mode a
+      registration may be deleted ONLY if it was created as a test round; a real registration is
+      never deletable, whether or not a race was started from it. Standalone: unchanged.
+      **D8 built (2026-12-07; superseded by D9):** website mode — the director's delete of a REAL registration a race
+      was started from answers 409 `RACED` (in the store's DELETE statement) and the panel does not
+      offer the button ("Kept: a race was started from it."); a test round keeps both deletes;
+      standalone unchanged.
+      **D9 built (2026-12-07):** website mode — `DELETE /api/registrations/:id` on a real
+      registration answers 409 `REAL_KEPT` ("Only a test round can be deleted here; a real
+      registration is kept."), the rule in the store's DELETE statement (`remove(…, { testOnly })`:
+      `AND test_round = 1`); `RACED` is gone. The panel offers "Delete registration" only on a test
+      round and shows "Kept: only test rounds can be deleted." on a real one. Every other delete
+      path already touches test rounds only (`removeTestRounds`); removing a player is not a
+      registration delete. Standalone unchanged.
+      **The late upload (2026-12-07):** a NEW race whose `testRoundId` names no registration of the
+      team (its test round deleted before a failed upload's retry) is refused 400 `TEST_ROUND_GONE`
+      and leaves the client's pending queue — never stored unmarked as a real race.
+      Open for the owner: the sheet's "Needs the owner".
 
-      **verify:** none by command. The row closes with the owner's recorded answer.
+      **verify:** the owner's look through the stand-in (the back link in its corner and in its
+      strip, none on the race screen and ceremony, a test
+      registration as host, as tester, absent for a plain member and a guest, the TEST badge in a
+      race started from it, the testers-only notice, "/" unchanged), then the merge with his
+      approval.
 
 ★★ **THE OWNER'S FACTS OF 2026-10-01, recorded here because they set this section's scope.** The
 software is to be downloadable for many server operators, and every operator must be able to host
@@ -2007,6 +2047,17 @@ rule outlives the item.
 **Why keep it at all:** a struck claim with its cause is the only thing that stops the same
 proposal arriving again in six months looking new.
 
+- [x] **KIT-FIT-1: the owner's decision on moving the race to the kit — CLOSED 2026-12-07.**
+      Opened the same day after
+      [reports/release/KIT-FIT-1.md](../reports/release/KIT-FIT-1.md) measured the real race inside
+      the seasonal-kit's dock (the chat strip took 38–48% of the picture on the common desktops) and
+      gave three options: the full kit 24–35 h, a partial kit 15–20 h, or the race as it is plus the
+      missing website pieces 9–12 h. **What closed it:** the owner's decision of 2026-12-07 — the race
+      does NOT move onto seasonal-kit; it builds the website contract's missing pieces itself: the
+      way back (§8), the chat frame's sandbox (§5), test rounds (§4) and its health address (§6).
+      That work is the row WEBSITE-CONTRACT-2 in PART ONE. The spike branch `spike/kit-fit` (never
+      merged) and its screenshots were deleted the same day, as decided.
+
 - [x] **SECURITY.md contact e-mail — CLOSED 2026-11-13** (branch `feat/going-online-prep`,
       GOING-ONLINE-PREP-1 piece 1). Opened 2026-10-12 by AUDIT-1: SECURITY.md named no e-mail
       address, and was to get one at the project's own domain. **What closed it:** the owner's
@@ -2734,7 +2785,8 @@ proposal arriving again in six months looking new.
         `better-sqlite3-session-store` is GPL-3.0-only; the "-only" pins the shipped image's combined
         work to version 3.)*
       - **A12 · retention** — decided 2026-10-12: left as is; stored races are kept for ever as
-        decided 2026-10-08, and backup archives are the operator's to prune (the VPS install, merged to `master` on 2026-11-11,
+        decided 2026-10-08 (one exception since 2026-12-07: a race of a test round in website mode, deleted
+        with its test round by an admin — WEBSITE-CONTRACT-2), and backup archives are the operator's to prune (the VPS install, merged to `master` on 2026-11-11,
         keeps 14 days). *(As it stood: player names are stored forever in `races.sqlite`, immutable rows
         with no delete route, and backup archives are never pruned.)*
       - **A9-01 · one 1,007 KB JavaScript chunk** — decided 2026-10-12: left as is; code splitting

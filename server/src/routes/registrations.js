@@ -46,8 +46,15 @@ export function getDefaultRegistrationStore() {
 const CREATE_FIELDS = new Set(['trackId', 'capacity', 'eventName', 'closesAt']);
 // WEBSITE-EMBED-1 piece 4: in website mode a registration also says who may join. In standalone the
 // field stays unknown, so a body that names it is refused exactly as before.
-// Website mode adds who may join (piece 4) and "Show on the website" (WEBSITE-EXTRAS-1 piece 7a).
-const WEBSITE_CREATE_FIELDS = new Set([...CREATE_FIELDS, 'websiteAccess', 'showOnWebsite']);
+// Website mode adds who may join (piece 4), "Show on the website" (WEBSITE-EXTRAS-1 piece 7a) and
+// "Test round" (WEBSITE-CONTRACT-2 piece 3: set at creation, never changed; only a host or an admin
+// reaches this route in website mode — every director there is one).
+const WEBSITE_CREATE_FIELDS = new Set([
+  ...CREATE_FIELDS,
+  'websiteAccess',
+  'showOnWebsite',
+  'testRound',
+]);
 const EXTEND_FIELDS = new Set(['closesAt']);
 const SHOW_FIELDS = new Set(['show']);
 
@@ -58,7 +65,9 @@ function answerRefusal(res, err) {
   if (['INVALID_REGISTRATION', 'INVALID_TEAM'].includes(err.code)) {
     return res.status(400).json({ error: err.message, code: err.code });
   }
-  if (err.code === 'CLOSED') return res.status(409).json({ error: err.message, code: err.code });
+  if (['CLOSED', 'REAL_KEPT'].includes(err.code)) {
+    return res.status(409).json({ error: err.message, code: err.code });
+  }
   throw err;
 }
 
@@ -110,6 +119,8 @@ export function createRegistrationsRouter({ store, tracks } = {}) {
         // Website mode: shown unless the director unticked it (the owner's decision of 2026-11-13:
         // on by default, the same default as the form); standalone stores nothing.
         showOnWebsite: website ? (body.showOnWebsite ?? true) : null,
+        // WEBSITE-CONTRACT-2: off unless chosen; the store refuses anything but a boolean.
+        testRound: website ? (body.testRound ?? false) : false,
       });
       return res.status(201).json(created);
     } catch (err) {
@@ -198,13 +209,20 @@ export function createRegistrationsRouter({ store, tracks } = {}) {
   });
 
   // DELETE /:id — delete the registration and every name in it. Names are kept until this happens
-  // (the owner's decision of 2026-10-20, docs/PRIVACY-FACTS.md).
+  // (the owner's decision of 2026-10-20, docs/PRIVACY-FACTS.md). Website mode (the owner's decision
+  // of 2026-12-07, evening, which replaces D8): only a test round is deleted; a real registration
+  // is kept — 409 REAL_KEPT, raced or not. Standalone deletes as it always did.
   router.delete('/:id', (req, res) => {
     const team = teamOf(req, res);
     if (!team) return;
-    return resolveStore().remove(req.params.id, team)
-      ? res.status(204).end()
-      : res.status(404).json(NOT_FOUND);
+    try {
+      const testOnly = siteMode() === 'website';
+      return resolveStore().remove(req.params.id, team, { testOnly })
+        ? res.status(204).end()
+        : res.status(404).json(NOT_FOUND);
+    } catch (err) {
+      return answerRefusal(res, err);
+    }
   });
 
   return router;

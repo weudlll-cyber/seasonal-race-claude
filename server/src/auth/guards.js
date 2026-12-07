@@ -35,6 +35,10 @@ export const PUBLIC_PATHS = [
   // with no login (its docs/OPEN-ROUNDS.md:19). Mounted ONLY in website mode (app.js); in
   // standalone nothing answers here but the API's own 404, so being on this list opens nothing.
   { method: 'GET', path: '/api/public/open-rounds' },
+  // WEBSITE-CONTRACT-2 piece 3: may this visitor enter while the race is testers-only? Read by the
+  // sign-in and join pages BEFORE anyone is signed in (a guest must see "Coming soon"). Mounted ONLY
+  // in website mode (app.js); it answers three booleans and nothing about anyone else.
+  { method: 'GET', path: '/api/website/access' },
 ];
 
 // ── Role-elevation policy (operator+ by default; explicit entries raise to admin) ─

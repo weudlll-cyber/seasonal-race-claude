@@ -2,14 +2,17 @@
 
 **Owns:** the backend's HTTP surface — the shape of the endpoints it documents, and what they persist. The client's use of them is [ARCHITECTURE.md](ARCHITECTURE.md).
 
-**Complete as of 2026-11-12: all 83 routes the server registers** (63 at TIDY-C-3; TEST-AIDS-1 added
+**Complete as of 2026-12-07: all 86 routes the server registers** (63 at TIDY-C-3; TEST-AIDS-1 added
 the two settings routes, AUDIT-1 D2 the admin status route, LEGAL-PAGES-1 the two legal-pages routes,
 REGISTRATION-1 the ten registration routes, its follow-up 2 the "raced" route, which this page was
 missing until WEBSITE-EMBED-1 recounted, and WEBSITE-EMBED-1 the website sign-in, `GET <base>/auth/website`,
 the one route outside `/api`, mounted only in website mode, and in piece 6
 `GET /api/races/deleted-racers`, which answers only in website mode; WEBSITE-EXTRAS-1 piece 7a the
 website-mode toggle `POST /api/registrations/:id/website` and the website's open-rounds list
-`GET /api/public/open-rounds`, both answering only in website mode). Counted from source, not from earlier
+`GET /api/public/open-rounds`, both answering only in website mode; WEBSITE-CONTRACT-2 piece 3 the
+access question `GET /api/website/access` and the admin's two deletes of test rounds,
+`DELETE /api/admin/test-rounds` and `DELETE /api/admin/test-rounds/:registrationId`, all three
+mounted only in website mode). Counted from source, not from earlier
 counts: the `router.<verb>(` calls in the fifteen routers `server/src/app.js` mounts under `/api` (71), the three promote/export sub-routes
 `attachPromoteExport`
 (`server/src/routes/_defaultPromote.js`) adds to each of tracks, player groups and brands (9), and
@@ -50,7 +53,8 @@ instead be an anchored **pattern** on the same normalised path: `GET` and `POST`
 `/api/join/<22 URL-safe characters>` (`:31-32`), the join link — so `HEAD` there too, and nothing
 under or beside it. Since 2026-11-12 (WEBSITE-EXTRAS-1 piece 7a) also `GET /api/public/open-rounds`,
 the website's list of open registrations — mounted only in website mode, so in standalone the entry opens
-nothing but the API's own 404. The integration seam is not on the list; it is mounted ahead of the guard.
+nothing but the API's own 404. Since 2026-12-07 (WEBSITE-CONTRACT-2 piece 3) also
+`GET /api/website/access`, the same way: website mode only. The integration seam is not on the list; it is mounted ahead of the guard.
 
 **Any signed-in user** — every other `/api/*` path (deny by default). `requireAuth` answers
 `401 {"error":"not authenticated"}` when there is no session user (`server/src/auth/guards.js` → `createRequireAuth`),
@@ -152,6 +156,10 @@ app factory (`server/src/app.js` → `GET /api/health`); the handler is `server/
   example `USERS_STORE_CORRUPT`); `message` is a fixed sentence, so no file path reaches this public route
   (`server/src/health.js` → `healthProblems`, `createHealthHandler`). A missing `users.json` is a fresh install and healthy. A damaged race
   store is not a health failure (only the race routes fail).
+- **Under a base path** (website mode, `RA_BASE_PATH=/games/race`): the same route at
+  **`/games/race/api/health`**, public, no cookie needed — the address the website's
+  `game_health_path` names (its `docs/GAME-INTEGRATION.md` §6). Nothing outside the base path
+  answers, so `/api/health` there is not this route (`server/src/website/health.integration.test.js`).
 
 ---
 
@@ -993,6 +1001,15 @@ racerTypeOverrides, effectiveRacerTypes`.
     (repeat-safe). An entry is kept only when its index is a racer of this race and its id a
     member the race has met (`server/src/website/websiteRacers.js` → `acceptedWebsiteRacers`);
     anything else is dropped, never a reason to refuse the race. Standalone ignores the field.
+  - **Website mode only** (WEBSITE-CONTRACT-2 piece 3): `testRoundId`, the id of the test
+    registration the race's players came from. Taken off the body like `websiteRacers`; when it
+    names a TEST round of this team, the race is marked in `race_test_rounds` — only on the 201 of a
+    newly inserted race, never on a resend, so a real race cannot be marked afterwards. A marked race
+    counts in no evaluation. An id naming a REAL registration is ignored. **An id naming no
+    registration of this team** — a race whose upload failed, sent again after its test round was
+    deleted — **refuses a new race** with 400 `TEST_ROUND_GONE`, so a test race is never stored
+    unmarked as a real one; the client marks it failed and it leaves the pending queue (a resend of
+    an already stored race is answered 200 as before). Standalone ignores the field.
 - **Response:**
   - 201 `{id, shortKey, alreadyStored}`: newly stored, or identical content was already there
     (`server/src/routes/races.js` → `POST /`).
@@ -1007,7 +1024,8 @@ racerTypeOverrides, effectiveRacerTypes`.
 - **Errors:**
   - 503: the caller's account has no team (`server/src/routes/races.js` → `POST /`).
   - 400 `{error, code}` with `code` one of `INVALID_RACE`, `INVALID_ROSTER`, `INVALID_RESULTS` or
-    `INVALID_TEAM` (`:178-189`). A 400 means do not retry.
+    `INVALID_TEAM` (`:178-189`), or, in website mode, `TEST_ROUND_GONE` (above). A 400 means do not
+    retry.
   - 500 `internal error` for anything else, which is retryable (`:190-193`).
   - 401. CSRF 403.
   - With `clientRaceId` missing, `getRaceByClientId(undefined)` runs first (`:154`); the store
@@ -1184,7 +1202,8 @@ attempt; nothing runs at the deadline. A registration as the director sees it:
 
 `{ id, code, team, createdBy, trackId, trackName, capacity, eventName, createdAt, opensAt, closesAt,
 closedEarlyAt, state: 'open'|'closed', taken, placesLeft, entries? }` — in website mode also
-`websiteAccess` and `showOnWebsite` for a registration opened there —, each entry
+`websiteAccess` and `showOnWebsite` for a registration opened there, and `testRound: true` for a
+test round (never present on a real round) —, each entry
 `{ id, name, source: 'public'|'integration', externalId?, createdAt }` in the order it arrived.
 
 ### The director's routes — `server/src/routes/registrations.js`
@@ -1196,7 +1215,10 @@ id**. A user with no team gets 503. A body with a field not listed is 400 (`unkn
 - **`POST /api/registrations`** `{ trackId, capacity, eventName?, closesAt }` — open one, now. In
   website mode also `websiteAccess?` — `members` (the default) or `anyone`, who may join (piece 4) —
   and `showOnWebsite?` — true or false, **true unless given** (WEBSITE-EXTRAS-1 piece 7a, OWNER-4;
-  on by default since the owner's decision of 2026-11-13, the same default as the director's form); in standalone both fields are unknown and refused like any other.
+  on by default since the owner's decision of 2026-11-13, the same default as the director's form)
+  — and `testRound?` — true or false, **false unless given** (WEBSITE-CONTRACT-2 piece 3): a test
+  round, stored once and never changed; in standalone all three fields are unknown and refused like
+  any other.
   `trackId` must name an installed track (its name is stored with the registration); `capacity` a
   whole number 1–100 (the client sends the track's Players-tab limit); `eventName` at most 100
   characters or null; `closesAt` an instant at least 1 minute from now and at most 30 days away.
@@ -1216,7 +1238,14 @@ id**. A user with no team gets 503. A body with a field not listed is 400 (`unkn
   (`server/src/routes/registrations.js` → `router.post('/:id/website')`, falling through with `next()`).
 - **`DELETE /api/registrations/:id/entries/:entryId`** — remove one name; its place is free again.
   200 with the registration; 404.
-- **`DELETE /api/registrations/:id`** — delete it and every name in it. 204; 404.
+- **`DELETE /api/registrations/:id`** — delete it and every name in it. 204; 404. **Website mode**
+  (the owner's decision of 2026-12-07, evening, which replaces D8): only a registration created as
+  a test round is deleted; a REAL registration is kept, whether or not a race was started from it
+  — **409 `{error, code: "REAL_KEPT"}`** ("Only a test round can be deleted here; a real
+  registration is kept."), the same shape as the route family's `CLOSED`; the refusal is in the
+  store's DELETE statement itself (`registrationStore.js` → `remove`, `testOnly`). Standalone
+  deletes as before. *(D8, the same day, kept a real registration only once a race was started
+  from it, with 409 `RACED`; superseded, the code is gone.)*
 
 ### The join link — `server/src/routes/join.js`
 
@@ -1246,6 +1275,13 @@ id**. A user with no team gets 503. A body with a field not listed is 400 (`unkn
   From a guest, a `members` registration answers **403 `MEMBERS_ONLY`**; an `anyone` registration
   (or one opened before website mode) takes `{ name }` as above. Capacity, the deadline and the
   duplicate-name rule are unchanged.
+- **Test rounds, in website mode** (WEBSITE-CONTRACT-2 piece 3; the website's §4). Both routes ask
+  `server/src/website/testRounds.js` who is asking (admin, host, tester, member, guest) and whether
+  the race is testers-only (the newer of the sign-in's `X-Game-Testers-Only` and the season feed).
+  While testers-only, anyone but a tester, host or admin gets **403 `TESTERS_ONLY`** ("Coming soon.
+  The race is open to its testers only for now.") on both. A **test round** answers anyone but a
+  tester, host or admin exactly as an unknown code: **404** `{ error: "This registration link is not
+  valid." }`; for those three `GET` also says `testRound: true`. Only they may join one.
 
 ### The website's open-rounds list — `server/src/website/openRounds.js`
 
@@ -1265,7 +1301,31 @@ reads it once a minute.
   the places; `joinUrl` the join page — `RA_PUBLIC_ORIGIN` (else `https://<request host>`) + the base
   path + `/join/<code>`. **Never a player's name, an entry, an external id, the team, who opened it or
   the registration's id.** 429 over 60 requests a minute from one address (its own `createJoinLimiter`
-  instance, `server/src/auth/rateLimit.js`).
+  instance, `server/src/auth/rateLimit.js`). **Never a test round** (WEBSITE-CONTRACT-2 piece 3), and it
+  stays public while the race is testers-only.
+
+### Test rounds — `server/src/website/testRounds.js`, `server/src/routes/testRounds.js`
+
+**Website mode only** (WEBSITE-CONTRACT-2 piece 3; the website's `docs/GAME-INTEGRATION.md` §4, the
+kit's K139 semantics in the race's own code). Mounted at `server/src/app.js` only when `RA_MODE=website`;
+in standalone each path answers the API's own 404.
+
+- **`GET /api/website/access`** — **public** (`PUBLIC_PATHS`), no session needed: 200
+  `{ mayEnter, testersOnly, seesTestRounds }` with `Cache-Control: no-store`. `testersOnly` is the
+  newer of the session's sign-in header and the season feed (`GET <site>/api/public/season` at
+  `RA_WEBSITE_FEED_URL`'s origin, read at most once a minute; a failed read keeps the last value;
+  none yet is false). `mayEnter` is false only while testers-only for anyone but a tester, host or
+  admin; the client then shows "Coming soon" in place of the sign-in and join pages.
+- **`DELETE /api/admin/test-rounds`** — admin only (`/api/admin` is admin-only). Deletes every test
+  round of the admin's team and every race the server marked as started from one (the owner's
+  decision of 2026-12-07: in production only test runs may be deleted). 200
+  `{ registrations, races }`, the counts. Every statement carries `test_round = 1` or requires the
+  race's row in `race_test_rounds`; a real registration or a real race is never touched.
+- **`DELETE /api/admin/test-rounds/:registrationId`** — the same for one test round. 200
+  `{ registrations: 1, races }`; 404 `{ error: "No test round with that id." }` for an unknown id,
+  another team's, or a real registration.
+- Errors of both deletes: 401, 403 (operator). The browser's own copy of a deleted race stays in its
+  race history (the sync uploads; it never deletes).
 
 ### The integration seam — `server/src/routes/integrations.js`
 
@@ -1388,6 +1448,9 @@ Read-only facts about the installation for the status box at the top of the Dev 
 | 81 | GET | `/api/public/open-rounds` | **public** (the website's list); website mode only |
 | 82 | POST | `/api/integrations/registrations/:code/entries` | `RA_INTEGRATION_KEY` holder; 404 while unset |
 | 83 | GET | `<base>/auth/website` | the website proxy only (trusted peer AND secret); mounted only when `RA_MODE=website` |
+| 84 | GET | `/api/website/access` | **public**; website mode only |
+| 85 | DELETE | `/api/admin/test-rounds` | admin; website mode only |
+| 86 | DELETE | `/api/admin/test-rounds/:registrationId` | admin; website mode only |
 ---
 
 ## Planned (Phase 5)
