@@ -23,6 +23,13 @@ difference is noted below.
   Deleted as decided: the branch `spike/kit-fit` on origin, the folder `C:\tmp\ra-kitfit-shots`, and
   the clones `C:\tmp\ra-kitfit`, `C:\tmp\ra-kitfit-docs`, `C:\tmp\ra-kitfit-kit`,
   `C:\tmp\ra-kitfit-site`. **Nothing was refused.**
+- **Piece 2, the chat sandbox (§5).** The website chat's frame
+  (`client/src/components/WebsiteChat/WebsiteChat.jsx`) now carries
+  `sandbox="allow-scripts allow-same-origin allow-forms allow-popups"` (`WEBSITE_CHAT_SANDBOX`) and
+  keeps `referrerPolicy="strict-origin"`. The race uses no `postMessage` with it; the header says what
+  one added later must check (origin, source, `data.source`, never `'*'`). Tests
+  (`WebsiteChat.test.jsx`): exactly the four tokens and strict-origin on the frame; no
+  `postMessage(` call and no `message` listener in the component's source. 11/11 green.
 
 ## Running
 

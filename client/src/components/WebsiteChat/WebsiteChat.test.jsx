@@ -13,6 +13,8 @@
 //                  strict-origin; focus moves to the ×;
 //                  the ×, Escape and the Chat button each close it (the frame leaves the DOM) and
 //                  focus returns to the Chat button; a fresh mount starts closed (nothing stored);
+//                · WEBSITE-CONTRACT-2 piece 2: the frame's sandbox is exactly the website's K17
+//                  attributes, beside strict-origin, and no postMessage is used;
 //                · the panel's rule, read from the stylesheet: fixed to the right edge, 100dvh high,
 //                  min(24rem, 100vw) wide, the whole window at the mobile width;
 //                · ★ WHERE it can appear, by the source: exactly two files import it — the join page
@@ -103,6 +105,28 @@ describe('WebsiteChat', () => {
     expect(frame.getAttribute('src')).toBe('/embed/chat?room=race&theme=auto');
     expect(frame.getAttribute('title')).toBe('Chat');
     expect(frame.getAttribute('referrerpolicy')).toBe('strict-origin');
+  });
+
+  it('★ WEBSITE-CONTRACT-2 piece 2: the frame is sandboxed with exactly the four K17 permissions', async () => {
+    await openChat();
+    const frame = screen.getByTestId('website-chat');
+    // Exactly these four, no more: a fifth (allow-top-navigation, say) would let the chat move the
+    // race's page; a missing one breaks the chat's script, session, form or login popup.
+    expect(frame.getAttribute('sandbox').split(' ').sort()).toEqual([
+      'allow-forms',
+      'allow-popups',
+      'allow-same-origin',
+      'allow-scripts',
+    ]);
+    // The referrer stays alongside it (§5: Firefox identifies the parent by it).
+    expect(frame.getAttribute('referrerpolicy')).toBe('strict-origin');
+  });
+
+  it('★ WEBSITE-CONTRACT-2 piece 2: no postMessage is used, so nothing posts to "*" or listens', () => {
+    const src = readFileSync(join(HERE, 'WebsiteChat.jsx'), 'utf8');
+    // The rule if one is ever added is in the header; today there is none to validate.
+    expect(src).not.toMatch(/postMessage\(/);
+    expect(src).not.toMatch(/addEventListener\(\s*['"]message['"]/);
   });
 
   it('★ the × closes it, and focus returns to the Chat button', async () => {
