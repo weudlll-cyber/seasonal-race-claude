@@ -30,6 +30,13 @@
 // decision of 2026-12-07), so a resend — of the same client race, or of a real race's content under
 // a new client id, which the content address folds onto the stored row — never marks anything: a
 // real race cannot be turned into a test-round race after the fact.
+// ★ A TEST ROUND THAT IS GONE REFUSES THE RACE (the follow-up of 2026-12-07). A race whose upload
+// failed stays pending on the device and is sent again later; if its test round was deleted in
+// between, its `testRoundId` names nothing, and storing it would file a test race as a REAL race,
+// which no delete may ever remove. So a NEW race (not a resend of a stored one, which is answered as
+// stored) whose `testRoundId` names no registration of this team is refused with 400
+// TEST_ROUND_GONE: the client marks it failed and drops it from its pending queue, as any race the
+// server will never take. An id naming a real registration is still ignored, as before.
 //
 // ── RETRYABILITY IS CARRIED BY THE STATUS CODE, AND ONLY BY IT ─────────────────────────────────
 // The client has to tell two failures apart: one worth sending again (the server is down, the
@@ -138,6 +145,14 @@ export function createRacesRouter({ store, tracks, pointsRule, identities, regis
     }
   }
 
+  // True when a website-mode upload names a test round (`testRoundId`) that is no registration of
+  // this team any more (see the header). A store that cannot be read throws, and the route answers
+  // 500: the race is kept and sent again, never stored unmarked on a guess.
+  function testRoundIsGone(body, team) {
+    if (siteMode() !== 'website' || typeof body.testRoundId !== 'string') return false;
+    return resolveRegistrations().get(body.testRoundId, team) == null;
+  }
+
   // WEBSITE-EMBED-1 piece 6: the website racers beside an upload, in website mode only. Never
   // throws into the race's answer — the race is stored; a mapping that fails is logged.
   function recordWebsiteRacers(body, raceId, rosterSize) {
@@ -189,6 +204,17 @@ export function createRacesRouter({ store, tracks, pointsRule, identities, regis
           id: existing.id,
           shortKey: existing.shortKey,
           alreadyStored: true,
+        });
+      }
+
+      if (testRoundIsGone(body, team)) {
+        console.warn(
+          `[races] refused a race from ${req.authUser?.username}: its test round no longer exists`
+        );
+        return res.status(400).json({
+          error:
+            'This race was run in a test round that has since been deleted, so it is not stored.',
+          code: 'TEST_ROUND_GONE',
         });
       }
 

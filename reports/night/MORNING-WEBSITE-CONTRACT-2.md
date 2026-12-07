@@ -221,10 +221,18 @@ Nothing.
   in Docker; not started, so nothing was made and nothing needs removing. The same five are covered
   locally against the stand-in and in the app's tests (pieces 1–4); a real browser on the real
   site, Firefox and a phone included (§12 item 14), is what this would add.
-- **A still-PENDING local copy of a test race** (its first upload failed) that is uploaded after
-  its test round was deleted arrives with a `testRoundId` that names nothing, so it is stored
-  unmarked — as a real race. Rare (the upload failed AND the round was deleted before the retry);
-  closing it would need the client to drop or the server to remember deleted test-round ids.
+- ~~**A still-PENDING local copy of a test race** uploaded after its test round was deleted was
+  stored unmarked, as a real race.~~ **Closed 2026-12-07** (the follow-up's rule): the upload
+  carries the test marker the client already knows (`testRoundId`, in the pending entry since
+  piece 3); a NEW race whose marker names no registration of this team is refused **400
+  `TEST_ROUND_GONE`** (`server/src/routes/races.js` → `testRoundIsGone`), which `racesApi.js` reads
+  as not retryable: the entry is marked failed with the reason and leaves the pending queue, like
+  any race the server will never take; nothing is stored. A resend of a race already stored is
+  answered 200 as before (it is stored, the client marks it sent). A marker naming a REAL
+  registration is still ignored, as built. A store that cannot be read answers 500 — the race is
+  kept and sent again, never stored on a guess. Tests: `testRounds.integration.test.js` (+2:
+  refused and nothing stored; an existing round still marks), `pendingRaces.test.js` (+1: the
+  marker travels, the refusal leaves the queue).
 
 ## Forks taken (no questions; standalone and the race picture kept as today, the cheaper path)
 

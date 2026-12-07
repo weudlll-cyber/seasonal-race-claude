@@ -99,6 +99,24 @@ describe('sendOne', () => {
     expect(pendingEntries()).toEqual([]); // and it is not tried again forever
   });
 
+  it('★ a late upload whose test round was deleted: it carries its marker, is refused, and leaves the queue', async () => {
+    // WEBSITE-CONTRACT-2 (2026-12-07): the server answers 400 TEST_ROUND_GONE, which racesApi.js
+    // reads as not retryable. The race is never stored unmarked as a real race.
+    const parsed = aParsedResult();
+    parsed.race.testRoundId = 'deleted-test-round';
+    const e = recordFinishedRace(parsed);
+    postRace.mockResolvedValue({
+      ok: false,
+      retryable: false,
+      error: 'This race was run in a test round that has since been deleted, so it is not stored.',
+    });
+
+    expect(await sendOne(e)).toBe('failed');
+    expect(postRace.mock.calls[0][0].testRoundId).toBe('deleted-test-round');
+    expect(readHistory()[0].sync.state).toBe(SYNC.FAILED);
+    expect(pendingEntries()).toEqual([]);
+  });
+
   it('never throws, whatever the API does', async () => {
     const e = recordFinishedRace(aParsedResult());
     postRace.mockRejectedValue(new Error('boom'));

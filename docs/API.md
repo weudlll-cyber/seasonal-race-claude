@@ -1005,7 +1005,11 @@ racerTypeOverrides, effectiveRacerTypes`.
     registration the race's players came from. Taken off the body like `websiteRacers`; when it
     names a TEST round of this team, the race is marked in `race_test_rounds` — only on the 201 of a
     newly inserted race, never on a resend, so a real race cannot be marked afterwards. A marked race
-    counts in no evaluation. Anything else is ignored. Standalone ignores the field.
+    counts in no evaluation. An id naming a REAL registration is ignored. **An id naming no
+    registration of this team** — a race whose upload failed, sent again after its test round was
+    deleted — **refuses a new race** with 400 `TEST_ROUND_GONE`, so a test race is never stored
+    unmarked as a real one; the client marks it failed and it leaves the pending queue (a resend of
+    an already stored race is answered 200 as before). Standalone ignores the field.
 - **Response:**
   - 201 `{id, shortKey, alreadyStored}`: newly stored, or identical content was already there
     (`server/src/routes/races.js` → `POST /`).
@@ -1020,7 +1024,8 @@ racerTypeOverrides, effectiveRacerTypes`.
 - **Errors:**
   - 503: the caller's account has no team (`server/src/routes/races.js` → `POST /`).
   - 400 `{error, code}` with `code` one of `INVALID_RACE`, `INVALID_ROSTER`, `INVALID_RESULTS` or
-    `INVALID_TEAM` (`:178-189`). A 400 means do not retry.
+    `INVALID_TEAM` (`:178-189`), or, in website mode, `TEST_ROUND_GONE` (above). A 400 means do not
+    retry.
   - 500 `internal error` for anything else, which is retryable (`:190-193`).
   - 401. CSRF 403.
   - With `clientRaceId` missing, `getRaceByClientId(undefined)` runs first (`:154`); the store

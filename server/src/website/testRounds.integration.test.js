@@ -392,3 +392,31 @@ describe('★ D8: a real registration a race was started from is kept (the owner
     expect((await host.delete(`${BASE}/api/registrations/no-such-id`)).status).toBe(404);
   });
 });
+
+describe('★ the late upload: a race whose test round was deleted is never stored as real', () => {
+  it('refused with 400 TEST_ROUND_GONE (the client drops it), and nothing is stored', async () => {
+    const host = await as('host');
+    const test = open({ testRound: true });
+    const admin = await as('admin');
+    expect((await admin.delete(`${BASE}/api/admin/test-rounds/${test.id}`)).status).toBe(200);
+    const clientRaceId = randomUUID();
+    const res = await host
+      .post(`${BASE}/api/races`)
+      .send(aRace(clientRaceId, { testRoundId: test.id, racePlanSeed: 21 }));
+    expect(res.status).toBe(400); // the one status the client never retries (racesApi.js)
+    expect(res.body.code).toBe('TEST_ROUND_GONE');
+    expect(races().getRaceByClientId(clientRaceId, TEAM)).toBeNull();
+  });
+
+  it('a test round that still exists marks the race; a real race without the marker is stored', async () => {
+    const host = await as('host');
+    const test = open({ testRound: true });
+    const a = await host
+      .post(`${BASE}/api/races`)
+      .send(aRace(randomUUID(), { testRoundId: test.id, racePlanSeed: 22 }));
+    expect(a.status).toBe(201);
+    expect(races().testRoundRaceIds(TEAM)).toContain(a.body.id);
+    const b = await host.post(`${BASE}/api/races`).send(aRace(randomUUID(), { racePlanSeed: 23 }));
+    expect(b.status).toBe(201);
+  });
+});

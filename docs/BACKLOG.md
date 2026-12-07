@@ -993,6 +993,9 @@ the rows below:
       was started from answers 409 `RACED` (in the store's DELETE statement) and the panel does not
       offer the button ("Kept: a race was started from it."); a test round keeps both deletes;
       standalone unchanged.
+      **The late upload (2026-12-07):** a NEW race whose `testRoundId` names no registration of the
+      team (its test round deleted before a failed upload's retry) is refused 400 `TEST_ROUND_GONE`
+      and leaves the client's pending queue — never stored unmarked as a real race.
       Open for the owner: the sheet's "Needs the owner".
 
       **verify:** the owner's look through the stand-in (the back link in its corner and in its
