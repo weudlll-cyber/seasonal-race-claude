@@ -118,6 +118,17 @@ difference is noted below.
   docs/OPEN.md (item 4), `server/src/races/raceStore.js` (header, reason 4 and the DELETE
   paragraph), `server/src/registrations/registrationStore.js` (header).
 
+- **The race hull (the brief's rule).** Piece 3 touched `client/src/screens/RaceScreen/index.jsx`
+  (the TEST badge), so `engine-reach --check` over the branch's 44 paths answers 3 in the hull
+  (`index.jsx` and the two new TestBadge files). The fingerprint and golden checks it selects
+  (`npm run verify -- --dry --base=2a177956`), run once at the end: **world fingerprint matches
+  the record (`81798e1875975cc2`)**, **golden races: 2 races, every position and time as
+  recorded**, fingerprint containment 0 stray copies. Nothing moved; no screen lost its badge.
+  The hull grew by the two TestBadge files, so the generated counts were regenerated:
+  docs/SHIP-CEREMONY.md (232 → 234) and docs/SIM.md's hull table
+  (`gen-ceremony-costs.mjs --counts`, `gen-engine-reach-doc.mjs`). The CSS file reads UNKNOWN
+  there, as the generator says it must for a `/* */` header.
+
 ## Piece 5 — the website's §12 acceptance checklist, item by item
 
 "Met" cites a test or a file; "met by this chain" is pieces 1–4; "not met" says why and what it
