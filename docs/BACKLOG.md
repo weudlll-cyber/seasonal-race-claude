@@ -1995,6 +1995,24 @@ rule outlives the item.
 **Why keep it at all:** a struck claim with its cause is the only thing that stops the same
 proposal arriving again in six months looking new.
 
+- [x] **chore/audit-minimatch-1207 · two moderate Dependabot alerts on minimatch — CLOSED
+      2026-12-07** (branch `chore/audit-minimatch-1207`, unmerged; the owner approves the merge after
+      checking the diff). On master `e40b3a35` two alerts stood open against
+      `client/package-lock.json`, both minimatch 10.2.6, development scope, transitive:
+      **GHSA-g3hv-75wg-m249** (CVE-2026-118764, denial of service via globparts amplification,
+      fixed in 11.0.1) and **GHSA-c859-jr93-m5j4** (CVE-2026-140006, `minimatch.escape()` output
+      matching more or less than the literal input, fixed in 11.0.8). The copy came from the client's
+      own `overrides` entry `"minimatch": "^10.2.5"` (set by `028f1eb6` for `eslint-plugin-react`,
+      which asks for `^3.1.2`; `eslint` and `@eslint/config-array` already ask for `^11.0.5`). **No
+      parent update clears it:** `eslint-plugin-react` 7.37.5 is the latest and still asks for
+      `^3.1.2`. **Fixed by raising the existing override to the first fixed version,
+      `^11.0.8`** (locked at 11.0.11; one new dev dependency, `@isaacs/nonrecursive-glob-match`
+      1.1.0). Nothing else moved. `npm audit` in `client/`: 0 vulnerabilities; `npm ci` from the new
+      lockfile succeeds; client lint and tests pass; `engine-reach --check`: both paths outside the
+      hull, so no fingerprint or golden race can move. eslint-plugin-react's five rules that call
+      `minimatch()` as a function already met an object export under 10.x; they run only when a rule
+      is given glob options, and the project's lint passes.
+
 - [x] ★ **WEBSITE-CONTRACT-2: the website contract's missing pieces, built by the race itself
       — CLOSED 2026-12-07, merged to `master` as `b23898c7`** (opened 2026-12-07; branch
       `feat/website-contract-2`). **What closed it:** the owner looked at it on 2026-12-07 through
