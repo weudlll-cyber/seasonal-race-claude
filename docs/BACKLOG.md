@@ -1996,8 +1996,8 @@ rule outlives the item.
 proposal arriving again in six months looking new.
 
 - [x] **chore/audit-minimatch-1207 · two moderate Dependabot alerts on minimatch — CLOSED
-      2026-12-07** (branch `chore/audit-minimatch-1207`, unmerged; the owner approves the merge after
-      checking the diff). On master `e40b3a35` two alerts stood open against
+      2026-12-07, merged to `master` 2026-12-08 as `2cd4df13`** (branch `chore/audit-minimatch-1207`,
+      PR #161; the owner checked the diff and approved the merge on 2026-12-08). On master `e40b3a35` two alerts stood open against
       `client/package-lock.json`, both minimatch 10.2.6, development scope, transitive:
       **GHSA-g3hv-75wg-m249** (CVE-2026-118764, denial of service via globparts amplification,
       fixed in 11.0.1) and **GHSA-c859-jr93-m5j4** (CVE-2026-140006, `minimatch.escape()` output
